@@ -14,16 +14,16 @@ class AutoPulseCard extends HTMLElement {
     this.ro=new ResizeObserver(()=>this.connectPins());
     this.ro.observe(this.frame);
   }
-  disconnectedCallback(){this.ro?.disconnect()}
+  disconnectedCallback(){this.ro?.disconnect();this.dialog?.close()}
   connectPins(){
     const scene=this.frame.querySelector('.schematic');
     const vehicle=scene?.querySelector('.vehicle');
     if(!vehicle)return;
     const box=scene.getBoundingClientRect(),car=vehicle.getBoundingClientRect();
     if(!box.width||!car.height)return;
-    const points={defrost:[.349,.217],climate:[.485,.195],lock:[.737,.392],port:[.845,.352],driver:[.45,.54],passenger:[.63,.54],wheel:[.375,.345],trunk:[.96,.4],windows:[.601,.21],lights:[.058,.44],mirrors:[.35,.31],alarm:[.5,.75]};
+    const points={defrost:[.349,.217],climate:[.485,.195],lock:[.737,.392],port:[.845,.352],driver:[.45,.54],passenger:[.63,.54],wheel:[.375,.345],trunk:[.96,.4],windows:[.601,.21],lights:[.058,.44],mirrors:[.35,.31],alarm:[.5,.75],cabin_temp:[.54,.34]};
     const segments=[...scene.querySelectorAll('.control')].map(btn=>{
-      const rect=btn.getBoundingClientRect(),[u,v]=points[btn.dataset.key];
+      const rect=btn.getBoundingClientRect(),[u,v]=points[AutoCore.buttonType(btn.dataset.key)];
       const top=btn.parentElement.classList.contains('upper');
       const x=rect.x+rect.width/2-box.x,y=(top?rect.bottom:rect.y)-box.y;
       const ex=car.x-box.x+car.width*u,ey=car.y-box.y+car.height*v;
@@ -87,6 +87,73 @@ class AutoPulseCard extends HTMLElement {
     this.connectPins();
     if(key)this.frame.querySelector(`[data-key="${key}"]`)?.focus({preventScroll:true});
   }
+  notify(message){
+    this.dispatchEvent(new CustomEvent('hass-notification',{detail:{message},bubbles:true,composed:true}));
+  }
+  chooseTemperature(target,cmd,key){
+    const dialog=document.createElement('dialog');
+    this.dialog=dialog;
+    dialog.className='ap-temperature';
+    dialog.setAttribute('aria-labelledby','temperature-title');
+    const start=!!cmd.temperature;
+    const ignition=start && AutoCore.isIgnition(cmd.entity);
+    const heading=start?'Kabinetemperatur':AutoCore.labelFor(this.config,key);
+    const cta=start && AutoCore.isFordRemote(cmd.entity)?'Fjernstart':ignition?'Aktivér tænding':start?'Start AC':'Anvend';
+    dialog.innerHTML=`
+      <form method="dialog">
+        <h2 id="temperature-title">${apIcon('cabin')}${apEsc(heading)}</h2>
+        <p>${apEsc(cmd.confirm || (start?'Vælg temperaturen, inden AC starter.':'Vælg den ønskede temperatur i bilen.'))}</p>
+        <div class="temp-controls">
+          <button type="button" class="minus" aria-label="Forrige temperatur">−</button>
+          <output aria-live="polite"></output>
+          <button type="button" class="plus" aria-label="Næste temperatur">+</button>
+        </div>
+        <div class="temp-input"></div>
+        <div class="temp-actions">
+          <button type="button" class="cancel">Annuller</button>
+          <button type="submit" class="apply" value="apply">${cta}</button>
+        </div>
+      </form>`;
+    const q=s=>dialog.querySelector(s);
+    const field=document.createElement(target.options?'select':'input');
+    const number=new Intl.NumberFormat('da-DK',{maximumFractionDigits:4});
+    const label=v=>target.options
+      ? AutoTemperature.optionLabel(this.home,cmd.temperature||cmd.entity,v,target.unit)
+      : number.format(Number(v))+' '+target.unit;
+    field.setAttribute('aria-label','Ønsket temperatur');
+    if(target.options){
+      for(const value of target.options)field.add(new Option(label(value),value));
+    }else{
+      field.type='range';
+      field.min=target.min;field.max=target.max;field.step=target.step;
+    }
+    field.value=target.value;
+    q('.temp-input').append(field);
+    function update(){
+      q('output').textContent=target.options?field.selectedOptions[0].text:label(field.value);
+      q('.minus').disabled=target.options?field.selectedIndex<=0:field.valueAsNumber<=target.min;
+      q('.plus').disabled=target.options?field.selectedIndex>=field.options.length-1:field.valueAsNumber+target.step>target.max+1e-8;
+    }
+    for (const [selector,delta] of [['.minus',-1],['.plus',1]]){
+      q(selector).onclick=()=>{
+        if(target.options)field.selectedIndex+=delta;
+        else field.stepUp(delta);
+        update();
+      };
+    }
+    field.oninput=field.onchange=update;
+    update();
+    q('.cancel').onclick=()=>dialog.close();
+    this.shadowRoot.append(dialog);
+    return new Promise(resolve=>{
+      dialog.onclose=()=>{
+        this.dialog=null;
+        dialog.remove();
+        resolve(dialog.returnValue==='apply'?field.value:null);
+      };
+      dialog.showModal();
+    });
+  }
   async tap(key){
     const intent=()=>AutoCore.intent(this.home,this.config,key);
     const cmd=intent();
@@ -95,12 +162,32 @@ class AutoPulseCard extends HTMLElement {
       this.dispatchEvent(new CustomEvent('hass-more-info',{bubbles:true,composed:true,detail:{entityId:cmd.entity}}));
       return;
     }
-    if(cmd.confirm&&!window.confirm(cmd.confirm))return;
-    if(JSON.stringify(cmd)!==JSON.stringify(intent()))return;
+    const unavailable='Temperaturvælgeren er utilgængelig. Kontrollér kabineknappen.';
+    if(cmd.action==='lock-unavailable')return this.notify('Låsen er ikke klar. Vent på en opdateret låsestatus.');
+    if(cmd.action==='unavailable')return this.notify(unavailable);
+    const current=()=>JSON.stringify(cmd)===JSON.stringify(intent());
+    const send=job=>this.home.callService(job.domain,job.service,job.data);
     this.pending=true;
-    try{await this.home.callService(cmd.domain,cmd.service,cmd.data)}
-    catch{this.dispatchEvent(new CustomEvent('hass-notification',{detail:{message:'Handlingen mislykkedes. Tjek bilens forbindelse.'},bubbles:true,composed:true}))}
-    finally{this.pending=false}
+    try{
+      const selector=cmd.temperature || (cmd.action==='temperature'?cmd.entity:null);
+      if(selector){
+        const target=AutoTemperature.read(this.home,selector);
+        if(!target)return this.notify(unavailable);
+        const value=await this.chooseTemperature(target,cmd,key);
+        if(value==null||!this.isConnected)return;
+        if(!current())return this.notify('Bilens tilstand er ændret. Prøv igen.');
+        const job=AutoTemperature.command(this.home,selector,value);
+        if(!job)return this.notify(unavailable);
+        // Wait for the accepted setpoint before sending a separate AC start.
+        await send(job);
+        if(!cmd.temperature||!this.isConnected)return;
+      }else if(cmd.confirm&&!window.confirm(cmd.confirm))return;
+      if(current())await send(cmd);
+    }catch{
+      this.notify('Handlingen mislykkedes. Tjek bilens forbindelse.');
+    }finally{
+      this.pending=false;
+    }
   }
 }
 if(!customElements.get("autopulse-card"))customElements.define("autopulse-card",AutoPulseCard);

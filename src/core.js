@@ -9,8 +9,10 @@ const AutoCore = (() => {
     soc: 'Batteri', range: 'Rækkevidde', odometer: 'Kilometerstand',
     charge: 'Opladning', cabin: 'Kabine', pressure: 'Dæktryk'
   };
-  const labels = Object.freeze({...buttonNames, ...sensorNames});
+  const labels = Object.freeze({...buttonNames, cabin_temp:'Kabinetemperatur', ...sensorNames});
   const buttons = Object.freeze(Object.keys(buttonNames));
+  const buttonTypes = Object.freeze([...buttons,'cabin_temp']);
+  const limit = 12;
   const sensors = Object.freeze(Object.keys(sensorNames));
   const units = {soc:'%', range:'km', odometer:'km', charge:'', cabin:'°C', pressure:'bar'};
   const display = new Intl.NumberFormat('da-DK', {maximumFractionDigits:2});
@@ -21,15 +23,39 @@ const AutoCore = (() => {
     return [...new Set([...order, ...keys])].filter(key => keys.includes(key));
   }
 
+  // The original, unsuffixed keys remain valid. A second instance gets its
+  // own stable key, keeping all per-button settings intact when reordered.
+  function buttonType(key) {
+    if (typeof key !== 'string') return null;
+    const type = key.replace(/_(?:[2-9]|1[0-2])$/, '');
+    return buttonTypes.includes(type) ? type : null;
+  }
+  function controlKeys(config) {
+    const assigned = Object.keys(config || {}).filter(k => buttonType(k) && config[k]);
+    const base = buttonTypes.filter(k => assigned.includes(k));
+    const extras = assigned.filter(k => !base.includes(k));
+    return ordered([...base, ...extras],config?.order).slice(0,limit);
+  }
+  function nextButtonKey(config,type) {
+    if (!buttonTypes.includes(type) || controlKeys(config).length >= limit) return null;
+    for (let i=1;i<=limit;i++) {
+      const key=i===1 ? type : type+'_'+i;
+      if (!config?.[key]) return key;
+    }
+    return null;
+  }
   function entityFor(config, key) {
-    if (!Object.hasOwn(labels, key) || config?.hidden?.[key] === true ||
+    if ((!sensors.includes(key) && !buttonType(key)) || config?.hidden?.[key] === true ||
         (key === 'odometer' && config?.show_odometer === false)) return null;
     const entity = config?.[key];
     return typeof entity === 'string' && /^[a-z_]+\.[a-z0-9_]+$/.test(entity.trim()) ? entity.trim() : null;
   }
 
   function labelFor(config, key) {
-    return String(config?.labels?.[key] ?? '').trim() || labels[key];
+    const type = buttonType(key) || key;
+    const base = type === 'cabin_temp' ? 'Kabine' : labels[type];
+    const suffix = key === type ? '' : ' ' + key.slice(type.length+1);
+    return String(config?.labels?.[key] ?? '').trim() || base+suffix;
   }
 
   function measurement(key, raw) {
@@ -80,19 +106,26 @@ const AutoCore = (() => {
     return [null, 'Ukendt'];
   }
 
-  function confirmation(key, label, active, service, ignition, requested) {
+  const isIgnition = entity => /(?:\.|_)(?:ignition|remote_?start)(?:_|$)/.test(entity);
+  const isFordRemote = entity => /^switch\.fordpass_.+_ignition$/.test(entity);
+  function defaultAction(entity,type) {
+    if (type === 'cabin_temp') return 'temperature';
+    const domain = String(entity).split('.')[0];
+    if (isIgnition(entity) || ['binary_sensor','sensor','alarm_control_panel'].includes(domain)) return 'more-info';
+    return ['lock','cover','button','input_button'].includes(domain) ||
+      ['lock','port','trunk','windows','lights','mirrors','alarm'].includes(type) ? 'confirm' : 'toggle';
+  }
+  function confirmation(key, label, active, service, entity) {
     if (service === 'press') return 'Vil du aktivere knappen “' + label + '”?';
-    if (ignition) return active ? 'Vil du slukke bilens tænding?' : 'Vil du aktivere bilens tænding?';
-    if (service === 'unlock') return 'Vil du låse op?';
-    if (service === 'lock') return 'Vil du låse?';
-    const target = {port:'ladeporten', trunk:'bagklappen', windows:'vinduerne'}[key];
-    if (target || service === 'open_cover' || service === 'close_cover')
-      return 'Vil du ' + (active ? 'lukke ' : 'åbne ') + (target || '“' + label + '”') + '?';
-    if (key === 'lock') return 'Vil du ændre låsens tilstand?';
-    if (key === 'alarm') return active ? 'Vil du frakoble alarmen?' : 'Vil du tilkoble alarmen?';
-    if (key === 'mirrors' || key === 'lights' || requested === 'confirm')
-      return 'Vil du ' + (active ? 'slukke' : 'tænde') + ' for “' + label + '”?';
-    return null;
+    if (isFordRemote(entity)) return active ? 'Vil du stoppe bilens fjernstart?' : 'Vil du fjernstarte bilen for at tænde klimaanlægget?';
+    if (isIgnition(entity)) return active ? 'Vil du slukke bilens tænding?' : 'Vil du aktivere bilens tænding?';
+    if (service === 'unlock') return 'Vil du låse “' + label + '” op?';
+    if (service === 'lock') return 'Vil du låse “' + label + '”?';
+    if (['port','trunk','windows'].includes(key) || service === 'open_cover' || service === 'close_cover')
+      return 'Vil du ' + (active ? 'lukke ' : 'åbne ') + '“' + label + '”?';
+    if (key === 'lock') return 'Vil du ændre låsen “' + label + '”?';
+    if (key === 'alarm') return 'Vil du ' + (active ? 'frakoble' : 'tilkoble') + ' “' + label + '”?';
+    return 'Vil du ' + (active ? 'slukke' : 'tænde') + ' for “' + label + '”?';
   }
 
   function resolve(hass, config, key) {
@@ -102,20 +135,36 @@ const AutoCore = (() => {
     if (sensors.includes(key)) return {intent: info};
     const domain = entity.split('.')[0];
     const state = normalize(hass?.states?.[entity]?.state);
-    const [active, status, service] = describe(key, domain, state);
+    const type = buttonType(key);
     const label = labelFor(config, key);
-    const ignition = /(?:\.|_)(?:ignition|remote_?start)(?:_|$)/.test(entity);
-    const requested = config.actions?.[key] ?? (ignition ? 'more-info' : 'toggle');
-    let intent = info;
-    if ((requested === 'toggle' || requested === 'confirm') && service) {
-      const confirm = confirmation(key, label, active, service, ignition, requested);
-      intent = {entity, action:'toggle', domain, service, data:{entity_id:entity}, confirm};
+    const requested = config.actions?.[key] ?? defaultAction(entity,type);
+    if (type === 'cabin_temp') {
+      const target = AutoTemperature.read(hass,entity);
+      const intent = requested==='temperature' && target ? {entity,action:'temperature'} : info;
+      const status = target?.display ?? 'Utilgængelig';
+      return {control:{key,type,entity,label,active:target ? false : null,status,action:intent.action},intent};
     }
-    return {control:{key, entity, label, active, status, action:intent.action}, intent};
+    const [active, status, service] = describe(type, domain, state);
+    const ignition = isIgnition(entity);
+    let intent = requested==='toggle' && !service && domain==='lock'
+      ? {entity,action:'lock-unavailable'} : info;
+    if ((requested === 'toggle' || requested === 'confirm') && service) {
+      const confirm = requested==='confirm' || ignition ? confirmation(type, label, active, service, entity) : null;
+      intent = {entity, action:'toggle', domain, service, data:{entity_id:entity}, confirm};
+      const target = config.ac_targets?.[key];
+      if (type==='climate' && service==='turn_on' && target) {
+        const cabin = buttonType(target)==='cabin_temp' && controlKeys(config).includes(target)
+          ? resolve(hass,config,target)?.intent : null;
+        // Never start without a requested setpoint if the selector disappeared.
+        if (cabin?.action!=='temperature') intent={entity,action:'unavailable'};
+        else intent.temperature = cabin.entity;
+      }
+    }
+    return {control:{key, type, entity, label, active, status, action:intent.action}, intent};
   }
 
   function read(hass, config = {}) {
-    const controls = ordered(buttons, config?.order).map(key => resolve(hass, config, key)?.control).filter(Boolean);
+    const controls = controlKeys(config).map(key => resolve(hass, config, key)?.control).filter(Boolean);
     const result = {soc:null, range:null, odometer:null, controls, sensors:[]};
     for (const key of ordered(sensors, config?.sensor_order)) {
       const entity = entityFor(config, key);
@@ -136,5 +185,10 @@ const AutoCore = (() => {
     return result;
   }
 
-  return {labels, buttons, sensors, read, intent:(hass, config, key) => resolve(hass, config, key)?.intent ?? null};
+  function intent(hass,config,key) {
+    if (!sensors.includes(key) && !controlKeys(config).includes(key)) return null;
+    return resolve(hass,config,key)?.intent ?? null;
+  }
+  return {labels,buttons,buttonTypes,buttonType,controlKeys,nextButtonKey,defaultAction,
+    isIgnition,isFordRemote,labelFor,sensors,read,intent};
 })();

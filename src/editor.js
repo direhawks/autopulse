@@ -4,13 +4,16 @@ class AutoPulseEditor extends HTMLElement {
     this.attachShadow({mode:'open'});
     this.settings = {};
     this.families = {
-      control: {keys:AutoCore.buttons, order:'order', noun:'knap'},
-      sensor: {keys:AutoCore.sensors, order:'sensor_order', noun:'sensor'}
+      control: {limit:12, order:'order', noun:'knap'},
+      sensor: {limit:AutoCore.sensors.length, order:'sensor_order', noun:'sensor'}
     };
-    this.current = {control:AutoCore.buttons[0],sensor:AutoCore.sensors[0]};
+    this.current = {control:null,sensor:null};
+    this.adding = {};
     this.symbols = {...AutoCore.labels,bolt:'Lyn',car:'Bil'};
+    delete this.symbols.cabin_temp;
     this.domains = {
       control: ['switch','light','input_boolean','button','input_button','climate','cover','lock','alarm_control_panel','binary_sensor','sensor'],
+      cabin_temp: ['select','input_select','number','input_number','climate'],
       sensor: ['sensor','input_number','number'],
       charge: ['sensor','binary_sensor','switch','input_boolean']
     };
@@ -91,9 +94,19 @@ class AutoPulseEditor extends HTMLElement {
     else delete next[group];
   }
   orderFor(type) {
-    const {keys,order} = this.families[type];
-    const saved = this.settings[order];
+    if (type==='control') return AutoCore.controlKeys(this.settings);
+    const keys = AutoCore.sensors;
+    const saved = this.settings.sensor_order;
     return Array.isArray(saved) ? [...new Set([...saved,...keys])].filter(key=>keys.includes(key)) : [...keys];
+  }
+  defaultIcon(key) {
+    const type = AutoCore.buttonType(key);
+    return type==='cabin_temp' ? 'cabin' : type || key;
+  }
+  unlinkTarget(next,key) {
+    for (const [ac,target] of Object.entries(next.ac_targets || {})) {
+      if (target===key) this.setPart(next,'ac_targets.'+ac,undefined);
+    }
   }
   move(type,direction) {
     const sequence = this.orderFor(type);
@@ -109,6 +122,7 @@ class AutoPulseEditor extends HTMLElement {
     const key = field.dataset.key;
     if (Object.hasOwn(this.families,key)) {
       this.current[key] = field.value;
+      this.adding[key] = !this.settings[field.value];
       this.sync();
       if (!this.settings[field.value]) this.fields[field.value].focus();
       return;
@@ -121,10 +135,29 @@ class AutoPulseEditor extends HTMLElement {
       : field.value;
     if (key.includes('.')) {
       if (key === 'hidden.odometer') delete next.show_odometer;
-      if ((key.startsWith('hidden.') && !value) || key === 'icons.'+value) value = undefined;
+      if ((key.startsWith('hidden.') && !value) ||
+          (key.startsWith('icons.') && this.defaultIcon(key.slice(6))===value)) value = undefined;
       this.setPart(next,key,value);
+      const [group,slot] = key.split('.');
+      if ((group==='hidden' && value) || (group==='actions' && value==='more-info')) {
+        this.unlinkTarget(next,slot);
+      }
     } else {
-      if (Object.hasOwn(AutoCore.labels,key) && value !== next[key]) {
+      const button = AutoCore.buttonType(key);
+      if ((button || AutoCore.sensors.includes(key)) && value !== next[key]) {
+        if (button) {
+          const assigned = AutoCore.controlKeys(next);
+          if (value && !next[key]) {
+            if (assigned.length>=this.families.control.limit) return;
+            next.order = [...assigned,key];
+          } else if (!value) {
+            next.order = assigned.filter(k=>k!==key);
+            if (!next.order.length) delete next.order;
+            this.current.control = next.order?.[0] || null;
+          }
+          this.setPart(next,'ac_targets.'+key,undefined);
+          if (button==='cabin_temp' && !value) this.unlinkTarget(next,key);
+        }
         this.setPart(next,'actions.'+key,undefined);
         if (!value || !next[key]) {
           this.setPart(next,'hidden.'+key,undefined);
@@ -161,7 +194,7 @@ class AutoPulseEditor extends HTMLElement {
       const empty = new Option('Vælg en entitet','');
       empty.hidden = Boolean(current);
       const options = [empty];
-      const domains = this.domains[key] ?? this.domains[type];
+      const domains = this.domains[AutoCore.buttonType(key) || key] ?? this.domains[type];
       const filtered = names.filter(([id])=>domains.includes(id.split('.')[0]));
       const seen = new Set(), duplicates = new Set();
       for (const [,name] of filtered) {
@@ -181,21 +214,28 @@ class AutoPulseEditor extends HTMLElement {
   }
   syncChooser(type,set,paint) {
     const cfg = this.settings, f = this.fields, picker = f[type];
-    const {keys,noun} = this.families[type];
+    const {limit,noun} = this.families[type];
     const sequence = this.orderFor(type);
     const assigned = sequence.filter(k=>cfg[k]);
-    const empty = sequence.filter(k=>!cfg[k]);
+    const available = type==='control'
+      ? AutoCore.buttonTypes.map(base=>AutoCore.nextButtonKey(cfg,base)).filter(Boolean)
+      : sequence.filter(k=>!cfg[k]);
     const hidden = k=>cfg.hidden?.[k]===true || (k==='odometer' && cfg.show_odometer===false);
+    if (!assigned.includes(this.current[type]) &&
+        !(this.adding[type] && available.includes(this.current[type]))) {
+      this.current[type] = assigned[0] || available[0];
+    }
     const key = this.current[type];
+    if (cfg[key]) this.adding[type] = false;
     const chooser = picker.closest('.chooser');
     const index = assigned.indexOf(key);
     for (const arrow of chooser.querySelectorAll('[data-move]')) arrow.hidden = index<0;
     chooser.querySelector('[data-move=up]').disabled = index<=0;
     chooser.querySelector('[data-move=down]').disabled = index<0 || index===assigned.length-1;
-    chooser.querySelector('small').textContent = assigned.length+' af '+keys.length+' i brug';
+    chooser.querySelector('small').textContent = assigned.length+' af '+limit+' i brug';
     const choices = [
-      ['På kortet',assigned.map((k,i)=>[k,(i+1)+' · '+(String(cfg.labels?.[k]||'').trim() || AutoCore.labels[k])+(hidden(k)?' · skjult':'')])],
-      ['Tilføj '+noun,empty.map(k=>[k,'+ Tilføj '+AutoCore.labels[k]])]
+      ['På kortet',assigned.map((k,i)=>[k,(i+1)+' · '+AutoCore.labelFor(cfg,k)+(hidden(k)?' · skjult':'')])],
+      ['Tilføj '+noun,available.map(k=>[k,'+ Tilføj '+AutoCore.labels[AutoCore.buttonType(k) || k]])]
     ];
     const signature = JSON.stringify(choices);
     if (picker.apChoices!==signature) {
@@ -210,15 +250,29 @@ class AutoPulseEditor extends HTMLElement {
       }
     }
     set(type,key);
-    for (const k of keys) f[k].closest('.item').hidden = k!==key;
-    const slot = f[key].closest('.item');
+    const slot = chooser.nextElementSibling;
+    // Keep only the form for the selected instance. The instance key stays
+    // stable through moves, removals and repeated additions of the same type.
+    if (slot.dataset.slot!==key) {
+      for (const child of slot.querySelectorAll('[data-key]')) delete f[child.dataset.key];
+      slot.dataset.slot = key;
+      slot.innerHTML = this.itemMarkup(type,key);
+      for (const child of slot.querySelectorAll('[data-key]')) f[child.dataset.key] = child;
+      const standard = this.defaultIcon(key);
+      const iconPicker = f['icons.'+key];
+      iconPicker.add(new Option(this.symbols[standard]+' · standard',standard));
+      for (const [symbol,label] of Object.entries(this.symbols)) {
+        if (symbol!==standard) iconPicker.add(new Option(label,symbol));
+      }
+    }
+    if (key==='odometer') set('odometer_max',cfg.odometer_max ?? 30000);
     const entity = String(cfg[key]||'');
     slot.querySelector('.item-settings').hidden = !entity;
     slot.querySelector('[data-remove]').hidden = !entity;
     if (!entity) return;
     set('hidden.'+key,hidden(key));
     set('labels.'+key,cfg.labels?.[key] ?? '');
-    const icon = Object.hasOwn(this.symbols,cfg.icons?.[key]) ? cfg.icons[key] : key;
+    const icon = Object.hasOwn(this.symbols,cfg.icons?.[key]) ? cfg.icons[key] : this.defaultIcon(key);
     set('icons.'+key,icon);
     const tone = type==='control' ? 'accent' : ({soc:'battery',odometer:'distance',charge:'accent'})[key] || 'text';
     const color = paint('colors.'+key,cfg.colors?.[key],f[tone].value);
@@ -230,22 +284,51 @@ class AutoPulseEditor extends HTMLElement {
     preview.style.color = color;
     const [r,g,b] = color.slice(1).match(/../g).map(hex=>parseInt(hex,16));
     preview.style.backgroundColor = r*.299+g*.587+b*.114<116 ? '#d9e7ef' : '#101923';
-    if (type!=='control') return;
+    if (type==='control') this.syncActions(slot,key,entity,assigned);
+  }
+  syncActions(slot,key,entity,assigned) {
+    const cfg = this.settings;
+    const type = AutoCore.buttonType(key);
     const domain = entity.split('.')[0];
-    const canAct = ['switch','light','input_boolean','button','input_button','climate','cover','lock'].includes(domain);
-    const action = f['actions.'+key];
+    const temperature = type==='cabin_temp';
+    const canAct = temperature ? this.domains.cabin_temp.includes(domain)
+      : ['switch','light','input_boolean','button','input_button','climate','cover','lock'].includes(domain);
+    const action = this.fields['actions.'+key];
     action.parentElement.hidden = !canAct;
-    const ignition = /(?:\.|_)(?:ignition|remote_?start)(?:_|$)/.test(entity);
-    set('actions.'+key,canAct ? cfg.actions?.[key] ?? (ignition?'more-info':'toggle') : 'more-info');
-    action.options[0].text = ({button:'Aktivér',input_button:'Aktivér',lock:'Lås eller lås op',cover:'Åbn eller luk'})[domain] || 'Tænd eller sluk';
-    const required = ignition || ['lock','cover','button','input_button'].includes(domain) ||
-      ['lock','port','trunk','windows','lights','mirrors','alarm'].includes(key);
-    // Keep an explicit confirmation setting, but avoid two identical choices.
-    action.options[0].hidden = required && action.value==='confirm';
-    action.options[1].hidden = required && action.value!=='confirm';
+    const ignition = AutoCore.isIgnition(entity);
+    const requested = cfg.actions?.[key] ?? AutoCore.defaultAction(entity,type);
+    if (!temperature) {
+      const direct = action.querySelector('[value="toggle"]');
+      direct.hidden = direct.disabled = ignition;
+      direct.text = ['button','input_button'].includes(domain) ? 'Aktivér direkte' : 'Til/fra · direkte';
+    }
+    action.value = !canAct ? 'more-info' : ignition && requested==='toggle' ? 'confirm' : requested;
+    if (!action.value) action.value = 'more-info';
     const hint = slot.querySelector('.action-note');
-    hint.hidden = canAct && (!required || action.value==='more-info');
-    hint.textContent = canAct ? 'Handlingen kræver altid bekræftelse.' : 'Denne entitet viser kun oplysninger.';
+    hint.textContent = !canAct ? 'Denne entitet viser kun oplysninger.'
+      : AutoCore.isFordRemote(entity) ? 'Fjernstart via FordPass kræver bekræftelse.'
+      : ignition ? 'Tændingen kræver altid bekræftelse.'
+      : domain==='lock' && action.value==='toggle' ? 'Et enkelt tryk låser eller låser op uden bekræftelse.' : '';
+    hint.hidden = !hint.textContent;
+    if (type!=='climate') return;
+    const linked = this.fields['ac_targets.'+key];
+    const canStart = ['climate','switch','input_boolean','light'].includes(domain);
+    const targets = assigned.filter(k=>AutoCore.buttonType(k)==='cabin_temp' &&
+      !cfg.hidden?.[k] && cfg.actions?.[k]!=='more-info');
+    linked.parentElement.hidden = !canStart;
+    linked.disabled = action.value==='more-info' || !targets.length;
+    const options = [['','Ingen temperaturvælger'], ...targets.map(k=>[k,AutoCore.labelFor(cfg,k)])];
+    const signature = JSON.stringify(options);
+    if (linked.apOptions!==signature) {
+      linked.apOptions = signature;
+      linked.replaceChildren(...options.map(([id,text])=>new Option(text,id)));
+    }
+    linked.value = targets.includes(cfg.ac_targets?.[key]) ? cfg.ac_targets[key] : '';
+    const help = slot.querySelector('.target-note');
+    help.hidden = !canStart;
+    help.textContent = !targets.length ? 'Tilføj en knap til kabinetemperatur for at vælge grader ved start.'
+      : action.value==='more-info' ? 'Vælg en starthandling ovenfor for at kunne vælge temperatur ved start.'
+      : 'Du kan vælge temperatur, når du tænder for klimaet.';
   }
   sync() {
     if (!this.fields) return;
@@ -276,7 +359,6 @@ class AutoPulseEditor extends HTMLElement {
     };
     for (const key of Object.keys(this.colours)) paint(key,cfg[key],AP_PALETTES[design-1][key]);
     for (const key of Object.keys(this.visibility)) set(key,cfg[key] !== false);
-    set('odometer_max',cfg.odometer_max ?? 30000);
     for (const type of Object.keys(this.families)) this.syncChooser(type,set,paint);
     this.updateSources();
   }
@@ -301,31 +383,33 @@ class AutoPulseEditor extends HTMLElement {
       <button type="button" title="Nulstil ${label.toLowerCase()}" aria-label="Nulstil ${label.toLowerCase()}" data-reset="${key}">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4v6h6M3.5 10a8.6 8.6 0 1 1 2.2 8"/></svg>
       </button></div>`;
-    const item = (type,key) => {
-      const label = AutoCore.labels[key], noun = this.families[type].noun;
-      return `<div class="fields item">
+    this.itemMarkup = (type,key) => {
+      const label = AutoCore.labelFor({},key), noun = this.families[type].noun;
+      const button = AutoCore.buttonType(key);
+      return `
         <div><div class="slot-head">
           <label for="entity-${key}">Entitet</label>
           <button type="button" class="remove" data-remove="${key}">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M9 6V3h6v3m-9 0 1 15h10l1-15M10 10v7m4-7v7"/></svg>Fjern ${noun}
           </button>
-        </div><select ${attrs(key)} id="entity-${key}" aria-label="Entitet til ${label}"></select></div>
+        </div><select ${attrs(key)} id="entity-${key}" aria-label="Entitet til ${label}"></select>
+        ${button==='cabin_temp' ? '<small>Vælg bilens temperaturvælger eller klimastyring. Den målte temperatur vises under Sensorer.</small>' : ''}</div>
         <div class="fields item-settings">
           ${toggle('hidden.'+key,'Skjul '+noun)}
           <label>Navn<input type="text" ${attrs('labels.'+key)} placeholder="${label}" maxlength="48"></label>
           <div class="symbol"><span class="icon-sample" aria-hidden="true"></span>${select('icons.'+key,'Ikon')}</div>
           ${swatch(['colors.'+key,'Farve'])}
           ${type==='control' ? `<label>Ved tryk<select ${attrs('actions.'+key)}>
-            <option value="toggle">Tænd eller sluk</option>
-            <option value="confirm">Bekræft først</option>
+            ${button==='cabin_temp' ? '<option value="temperature">Vælg temperatur</option>'
+              : '<option value="toggle">Til/fra · direkte</option><option value="confirm">Bekræft først</option>'}
             <option value="more-info">Vis flere oplysninger</option>
           </select></label><small class="action-note"></small>` : ''}
+          ${button==='climate' ? select('ac_targets.'+key,'Temperaturvælger ved start af AC')+'<small class="target-note"></small>' : ''}
           ${key==='odometer' ? `<label>Øvre grænse for kilometerbjælken (km)<input type="number" min="1" step="1" ${attrs('odometer_max')}></label>` : ''}
-        </div>
-      </div>`;
+        </div>`;
     };
     const chooser = type => {
-      const {keys,noun} = this.families[type];
+      const {noun} = this.families[type];
       const move = (dir,title,path)=>`<button type="button" data-type="${type}" data-move="${dir}" title="${title}" aria-label="${title}">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="${path}"/></svg></button>`;
       return `<div class="chooser">
@@ -334,7 +418,7 @@ class AutoPulseEditor extends HTMLElement {
           ${move('up','Flyt '+noun+' op','M12 20V4m-7 7 7-7 7 7')}
           ${move('down','Flyt '+noun+' ned','M12 4v16m-7-7 7 7 7-7')}
         </div></div>
-        ${keys.map(key=>item(type,key)).join('')}`;
+        <div class="fields item"></div>`;
     };
     const margins = Object.keys(this.dimensions).filter(k => k.startsWith('appearance.margin_'));
     const sizes = Object.keys(this.dimensions).filter(k => k !== 'opacity' && !margins.includes(k));
@@ -370,7 +454,7 @@ class AutoPulseEditor extends HTMLElement {
       button.remove{display:flex;width:auto;background:none;border:0;color:#ffb5ab;padding:4px 0;font-size:12px}
       button.remove:hover{text-decoration:underline}
       .remove svg{width:15px;stroke:currentColor}
-      .action-note{margin-top:-5px}
+      .action-note,.target-note{margin-top:-5px}
       .row,.swatch,.swatch label{display:flex;align-items:center;gap:10px}
       .row,.swatch{justify-content:space-between}
       .row{min-height:24px;cursor:pointer}
@@ -428,13 +512,6 @@ class AutoPulseEditor extends HTMLElement {
       group.label=label;
       for(let n=first;n<=last;n++)group.append(new Option(n+' · '+AP_DESIGNS[n-1]+(n===AP_DEFAULT_DESIGN?' (standard)':''),String(n)));
       this.fields.design.append(group);
-    }
-    for (const key of Object.keys(AutoCore.labels)) {
-      const picker = this.fields['icons.'+key];
-      picker.add(new Option(AutoCore.labels[key]+' · standard',key));
-      for (const [icon,label] of Object.entries(this.symbols)) {
-        if (icon!==key) picker.add(new Option(label,icon));
-      }
     }
     const live = 'input[type="range"],input[type="color"],input[type="text"]';
     root.addEventListener('input',({target})=>{

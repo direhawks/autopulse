@@ -3,7 +3,7 @@ const assert = require('node:assert/strict');
 const {readFileSync} = require('node:fs');
 const {join} = require('node:path');
 const {runInNewContext} = require('node:vm');
-const {read, intent, labels, buttons, sensors} = runInNewContext(readFileSync(join(__dirname, '../src/core.js'), 'utf8') + '\nAutoCore');
+const {read, intent, labels, buttons, sensors, nextButtonKey, controlKeys, buttonType, labelFor, defaultAction} = runInNewContext(['temperature','core'].map(file=>readFileSync(join(__dirname, '../src/'+file+'.js'), 'utf8')).join('\n') + '\nAutoCore');
 
 const config = {
   soc: 'sensor.battery', range: 'sensor.range', odometer: 'sensor.distance',
@@ -110,7 +110,7 @@ test('12 controls and 6 sensors have distinct defaults, units and localized read
   assert.deepEqual(Array.from(readings,s=>s.label), ['Batteri','Rækkevidde','Kilometerstand','Opladning','Kabine','Dæktryk']);
   assert.deepEqual(Array.from(readings,s=>s.value), ['89','321','14.954','Lader ikke','21,5','2,6']);
   assert.deepEqual(Array.from(readings,s=>s.unit), ['%','km','km','','°C','bar']);
-  assert.equal(Object.keys(labels).length,18);
+  assert.equal(Object.keys(labels).length,19);
   assert.equal(readings[3].active,false);
   for (const key of sensors) assert.equal(intent(h, demo, key).action,'more-info');
 });
@@ -131,7 +131,7 @@ test('sorting, hiding, custom labels and omitted IDs apply independently to cont
   assert.equal(read(h,null).sensors.length,0);
 });
 
-test('safety-sensitive actions always confirm, simple switches can opt in, alarm panels are info-only', () => {
+test('safety-sensitive actions default to confirmation, simple switches can opt in, alarm panels are info-only', () => {
   const h = vehicle(sample,demo);
   for (const key of ['lock','port','trunk','windows','lights','mirrors','alarm']) {
     assert.ok(intent(h,demo,key).confirm);
@@ -155,4 +155,25 @@ test('negative cabin temperatures, custom units, zero and unavailable readings',
   assert.equal(r.sensors[0].value,'–');
   assert.equal(r.sensors[3].active,null);
   assert.equal(r.sensors[3].value,'Utilgængelig');
+});
+
+test('numbered keys share defaults and fill only free slots up to the configured limit', () => {
+  const c={lock:'lock.first',lock_3:'lock.other',hidden:{lock:true}};
+  assert.equal(nextButtonKey(c,'lock'),'lock_2');
+  assert.equal(labelFor(c,'lock_2'),'Dørlås 2');
+  assert.equal(buttonType('cabin_temp_12'),'cabin_temp');
+  for(const k of ['cabin','lock_1','lock_0','lock_13','lock_2_3','toString','unknown'])assert.equal(buttonType(k),null);
+  for(let i=2;i<=12;i++)c['lock_'+i]='lock.device_'+i;
+  assert.equal(nextButtonKey(c,'climate'),null);
+  assert.equal(controlKeys(c).length,12);
+  assert.equal(defaultAction('lock.car','lock'),'confirm');
+  assert.equal(defaultAction('switch.vehicle_ignition','climate'),'more-info');
+  assert.equal(defaultAction('number.temperature','cabin_temp'),'temperature');
+  assert.equal(intent(vehicle(),{...c,climate:'switch.excess',order:controlKeys(c)},'climate'),null);
+});
+
+test('a busy lock in direct mode sends no service and opens no details dialog', () => {
+  const cmd=intent(vehicle({lock:'locking'}),{...config,actions:{lock:'toggle'}},'lock');
+  assert.equal(cmd.action,'lock-unavailable');
+  assert.equal(cmd.service,undefined);
 });

@@ -5,7 +5,7 @@ const {join} = require('node:path');
 const {runInNewContext} = require('node:vm');
 
 // Evaluate the same scripts as the card bundle without constructing a browser DOM.
-const scripts = ['core', 'icons', 'scenes', 'panoramas', 'template', 'editor', 'card'];
+const scripts = ['temperature', 'core', 'icons', 'scenes', 'panoramas', 'template', 'editor', 'card'];
 const source = scripts.map(name => readFileSync(join(__dirname, '../src', name + '.js'), 'utf8')).join('\n');
 const elements = new Map();
 const window = {};
@@ -98,4 +98,64 @@ test('sensor taps open Home Assistant details and only a confirmed, current lock
   window.confirm = () => true;
   await card.tap('lock');
   assert.deepEqual(calls, [['lock', 'lock', entities.lock]]);
+});
+
+test('each layout keeps twelve instances independent, with an independent sensor named cabin', () => {
+  const keys = Array.from({length:12},(_,i)=>i ? 'lock_'+(i+1) : 'lock');
+  const config = {order:[...keys].reverse(), cabin:'sensor.vehicle_cabin', icons:{lock_2:'car'}};
+  const h = home();
+  keys.forEach((key,i)=>{
+    config[key]='lock.zone_'+i;
+    h.states[config[key]]={state:i%2?'unlocked':'locked'};
+  });
+  for(let design=1; design<=20; design++){
+    const html=render(h,{...config,design});
+    const buttons=[...html.matchAll(/class="control lock [^"]*"[^>]*data-key="([^"]+)"/g)];
+    assert.deepEqual(buttons.map(b=>b[1]),config.order);
+    assert.ok(html.includes('ico-car'));
+    assert.ok(html.includes('ico-unlock'));
+    assert.ok(html.includes('data-key="cabin"'));
+  }
+});
+
+test('direct locks use the right instance in both directions and ignore the confirmation preference on siblings', async ()=>{
+  const card=Object.create(Card.prototype);
+  card.home=home();
+  card.config={lock:entities.lock,lock_2:'lock.rear',actions:{lock:'confirm',lock_2:'toggle'}};
+  card.home.states['lock.rear']={state:'locked'};
+  const calls=[],prompts=[];
+  window.confirm=message=>{prompts.push(message);return false};
+  card.home.callService=(d,s,v)=>calls.push([d,s,v.entity_id]);
+  await card.tap('lock_2');
+  card.home.states['lock.rear'].state='unlocked';
+  await card.tap('lock_2');
+  assert.equal(prompts.length,0);
+  await card.tap('lock');
+  assert.equal(prompts.length,1);
+  assert.deepEqual(calls,[['lock','unlock','lock.rear'],['lock','lock','lock.rear']]);
+});
+
+test('stale or cancelled setpoints and failed temperature changes never start the AC', async ()=>{
+  for(const scenario of ['cancel','invalid','unavailable','fail','stale','already-on','ok']){
+    const card=Object.create(Card.prototype);
+    const calls=[];
+    card.isConnected=true;
+    card.config={climate:'switch.ac',cabin_temp:'select.target',ac_targets:{climate:'cabin_temp'}};
+    card.home={states:{'switch.ac':{state:'off'},'select.target':{state:'20',attributes:{options:['20','21']}}}};
+    card.notify=()=>{};
+    if(scenario==='unavailable')card.home.states['select.target'].state='unavailable';
+    card.chooseTemperature=async()=>{
+      if(scenario==='stale')card.home.states['switch.ac'].state='on';
+      return scenario==='cancel'?null:scenario==='invalid'?'29':'21';
+    };
+    card.home.callService=async(d,s)=>{
+      calls.push(s);
+      if(scenario==='fail')throw new Error('Rejected');
+      if(scenario==='already-on')card.home.states['switch.ac'].state='on';
+    };
+    await card.tap('climate');
+    const expected=scenario==='ok'?['select_option','turn_on']:
+      ['fail','already-on'].includes(scenario)?['select_option']:[];
+    assert.deepEqual(calls,expected,scenario);
+  }
 });

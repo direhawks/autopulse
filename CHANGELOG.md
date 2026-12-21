@@ -1,5 +1,13 @@
 # AutoPulse
 
+## 1.1.0
+
+- Add multiple independent controls of the same type, up to 12 per card. Existing single controls keep their keys.
+- Set cabin temperature from a supported Home Assistant selector, number or climate entity. Optionally choose a temperature when starting AC.
+- Display FordPass MIN, MAX and half-degree temperatures while sending the original option IDs. Label the FordPass remote-start switch explicitly.
+- Honour explicit direct actions, including locking and unlocking without a confirmation dialog. Check existing `actions` settings before updating. Locks still default to confirmation. Recognised ignition switches continue to require confirmation.
+- Show selected sensor icons, including the battery in layouts 16 and 17.
+
 ## 1.0.0
 
 - Choose from 20 vehicle layouts, including 10 compact layouts. Design 14 (Knapper) is the default.

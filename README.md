@@ -29,5 +29,29 @@ port: cover.car_charge_port
 ```
 
 - Other control slots are `driver`, `passenger`, `wheel`, `trunk`, `windows`, `lights`, `mirrors` and `alarm`. The two additional readings are `cabin` and `pressure`.
-- Readings open entity details. Lock and cover commands require confirmation. Choose **Vis flere oplysninger** for a read-only control. Check which vehicle function a switch actually operates before enabling it.
+- Readings open entity details. Locks and covers default to **Bekræft først**. Choose **Til/fra · direkte** for immediate control, including unlocking, or **Vis flere oplysninger** to open details. Recognised ignition switches retain their confirmation prompt. Check which vehicle function a switch actually operates before enabling it.
 - **Tilpas størrelse** adjusts the card, image, icons and text. **Ydre margener** adds 0–64 px independently on each side. Width stays within the dashboard column.
+
+## Repeated controls and cabin temperature
+
+Under **Knapper og handlinger**, use **Tilføj knap** to add the same type again. You can have up to 12 controls in total. Each has independent settings. In YAML, append `_2`, `_3` and so on to the original key.
+
+Add **Kabinetemperatur** and select a writable `select`, `input_select`, `number`, `input_number` or `climate` entity. Tap it to set a target independently of the measured cabin sensor. On a climate button, **Temperaturvælger ved start af AC** optionally prompts for a target before switching on. The card sends the selected target first and skips the start command if Home Assistant rejects the change. Turning off skips the temperature picker.
+
+```yaml
+type: custom:autopulse-card
+design: 16
+lock: lock.car_doors
+lock_2: lock.cargo
+climate: switch.car_climate
+cabin_temp: select.car_temperature
+cabin: sensor.car_temperature
+labels:
+  lock_2: Bagagerum
+actions:
+  lock: confirm
+  lock_2: more-info
+  climate: toggle
+ac_targets:
+  climate: cabin_temp
+```

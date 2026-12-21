@@ -49,11 +49,11 @@ b,strong,em,small{font-style:normal;line-height:1.12}strong,b{font-weight:700;le
 /* 01 */
 .d1{--car:72%;--i:calc(5.1cqw * var(--is))}
 .d1 .stage,.d8 .stage{display:flex;flex-direction:column;align-items:stretch}
-.d1 .nighthead{display:flex;justify-content:space-between;align-items:flex-start;padding:calc(var(--v)*1.15) calc(var(--g)*1.3) 0}
-.d1 .nighthead strong{font-size:2.52em;letter-spacing:-.055em}
+.d1 .nighthead{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:flex-start;gap:1cqw;padding:calc(var(--v)*1.15) calc(var(--g)*1.3) 0}
+.d1 .nighthead strong{font-size:min(2.52em,calc(74cqw / var(--chars)));letter-spacing:-.055em}
 .d1 .nighthead .name{color:var(--muted);font-size:.88em;margin:0 0 .6cqw .35cqw}
 .d1 .nighthead strong small{font-size:.48em}
-.d1 .nighthead>div+div{width:21%;display:flex;flex-direction:column;align-items:stretch;gap:1.6cqw;padding-top:.45cqw}
+.d1 .nighthead>div+div{width:21%;min-width:min-content;display:flex;flex-direction:column;align-items:stretch;gap:1.6cqw;padding-top:.45cqw}
 .d1 .nighthead .badge{justify-content:flex-end;font-size:1.32em}
 .d1 .nighthead .badge b{font-weight:650}
 .d1 .nighthead .badge .ico{width:calc(var(--i)*1.18);height:calc(var(--i)*1.18)}
@@ -92,12 +92,12 @@ b,strong,em,small{font-style:normal;line-height:1.12}strong,b{font-weight:700;le
 .dialring{position:absolute;inset:0;width:100%;height:100%}
 .meter{filter:drop-shadow(0 0 2px color-mix(in srgb,currentColor 26%,transparent))}
 .dial>span,.centerreadout{display:flex;align-items:center;flex-direction:column;gap:1cqw}
-.dial strong{color:var(--text);font-size:1.6em}
-.dial.odometer strong{font-size:1.19em}
+.dial strong{color:var(--text);font-size:min(1.6em,calc(34cqw / var(--chars)))}
+.dial.odometer strong{font-size:min(1.19em,calc(34cqw / var(--chars)))}
 .dial em,.centerreadout em{font-size:.72em}
 .dial .ico,.centerreadout .ico{width:calc(.85 * var(--i));height:calc(.85 * var(--i))}
 .centerreadout{position:absolute;left:50%;transform:translateX(-50%);top:22%;gap:1.1cqw}
-.centerreadout strong{font-size:2.03em}.centerreadout .ico{color:var(--muted)}
+.centerreadout strong{font-size:min(2.03em,calc(32cqw / var(--chars)))}.centerreadout .ico{color:var(--muted)}
 .d3 .vehicle{--car:61%;margin:calc(-4cqw + (var(--sy) - 1)*7cqw) auto calc(1.7cqw * var(--sy))}
 .d3 .stage{pointer-events:none}
 .d3 .control{background:none;gap:1.15cqw;padding:calc(1.5cqw * var(--sy)) .6cqw}
@@ -153,7 +153,6 @@ b,strong,em,small{font-style:normal;line-height:1.12}strong,b{font-weight:700;le
 .quick{flex:1;min-width:0}.quick>div:first-child{display:flex;justify-content:space-between;align-items:baseline}
 .quick .track{height:1.46cqw;margin:calc(1.9cqw * var(--sy)) 0}
 .quick .range{font-size:1.44em}.quick .range b{font-weight:700}.quick .range small{font-size:.65em}
-.quick .range .ico{display:none}
 .quick .odometer{font-size:.85em;color:var(--muted)}
 .d7 .controls{background:var(--tint);border-top:1px solid var(--line);padding:calc(var(--v)*.78) calc(var(--g)*.65);gap:.6cqw}
 .d7 .control{gap:1cqw}
@@ -173,7 +172,7 @@ b,strong,em,small{font-style:normal;line-height:1.12}strong,b{font-weight:700;le
 .d9{background-image:radial-gradient(ellipse 65% 62% at 75% 13%,#9effa82e,transparent)}
 .eco{display:flex;align-items:center;padding:calc(1.6*var(--v)) var(--g) calc(1.3*var(--v)) calc(var(--g)*.7);gap:.6cqw}
 .eco .dial{width:38cqw}
-.eco .dial strong{font-size:2.25em;letter-spacing:-.06em}
+.eco .dial strong{font-size:min(2.25em,calc(44cqw / var(--chars)));letter-spacing:-.06em}
 .eco .dial strong small{font-size:.54em;vertical-align:super}
 .eco .dial .ico{width:var(--i);height:var(--i)}
 .ecocar{flex:1;min-width:0;--car:95%}
@@ -239,3 +238,21 @@ b,strong,em,small{font-style:normal;line-height:1.12}strong,b{font-weight:700;le
   .ct{font-size:1em}
   .d2 .status,.d7 .status{font-size:.84em}
 }
+
+/* Target temperature, kept outside the frame so live readings cannot close it. */
+.ap-temperature{width:min(360px,92vw);border:1px solid #405064;border-radius:22px;padding:22px;color:#eff4fa;background:#17212d;box-shadow:0 12px 60px #0007;color-scheme:dark;font:500 15px/1.45 var(--ap-type)}
+.ap-temperature::backdrop{background:#070c14b8}
+.ap-temperature h2{display:flex;align-items:center;gap:8px;font-size:19px;margin:0;overflow-wrap:anywhere}
+.ap-temperature h2 svg{color:#83ead4;width:24px;height:24px}
+.ap-temperature p{font-size:14px;color:#b9c9d9;margin:8px 0 20px}
+.ap-temperature .temp-controls,.ap-temperature .temp-actions{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.ap-temperature button{border-radius:12px;padding:0 14px;min-height:44px;background:#28394c;color:#e8f4fa}
+.ap-temperature button:disabled{opacity:.35}
+.ap-temperature button:focus-visible{outline:2px solid #83ead4;outline-offset:2px}
+.ap-temperature .temp-controls button{font-size:24px;width:44px;flex-shrink:0;border-radius:50%}
+.ap-temperature output{overflow-wrap:anywhere;text-align:center;font-size:29px;font-weight:650;font-variant-numeric:tabular-nums}
+.ap-temperature .temp-input{margin:18px 0 24px}
+.ap-temperature input,.ap-temperature select{width:100%;margin:0;accent-color:#83ead4;min-height:32px}
+.ap-temperature select{background:#101925;border:1px solid #455568;color:#e8f4fa;font:inherit;border-radius:10px;padding:10px}
+.ap-temperature .temp-actions button{flex:1}
+.ap-temperature .apply{background:#83ead4;color:#0f2826;font-weight:650}
