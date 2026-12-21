@@ -39,7 +39,7 @@
 .slim .coast .badge.odometer{color:var(--text);opacity:.85}
 .slim .coast .scene{mask:linear-gradient(to bottom,black 87%,transparent)}
 /* 11 */
-.d11 .headline strong{font-size:2.06em}
+.d11 .headline strong{font-size:min(2em,calc(48cqw / var(--chars)))}
 .d11 .coast .track{height:calc(1.48*var(--uy))}
 .d11 .coast .badge.soc{font-size:1.02em;color:var(--battery)}
 .d11 .controls{border-top:1px solid var(--line);background:var(--tint)}
@@ -59,12 +59,12 @@
 .d13 .panel{gap:1.1cqw;background:radial-gradient(ellipse at 48% 47%,#fff,transparent 64%);padding-block:calc(.65*var(--v))}
 .d13 .dial{width:23cqw;margin-left:-.6cqw}
 .d13 .dial>span{gap:.32cqw}
-.d13 .dial .ico{display:none}
-.d13 .dial strong{font-size:1.29em}
+.d13 .dial .ico{width:calc(3cqw * var(--is));height:calc(3cqw * var(--is))}
+.d13 .dial strong{font-size:min(1.29em,calc(23cqw / var(--chars)))}
 .d13 .dial em{font-size:.64em}
 .d13 .dial .meter{filter:none}
 .d13 .readings{width:22%;gap:calc(1.2*var(--uy))}
-.d13 .readings .headline strong{font-size:1.6em}
+.d13 .readings .headline strong{font-size:min(1.6em,calc(38cqw / var(--chars)))}
 .d13 .panel .vehicle{--car:92%}
 .d13 .odometer{font-size:.78em!important}
 .d13 .control.on{color:white;background:var(--accent)}
@@ -103,7 +103,7 @@
 .d15 .micro .control.on .label{color:var(--bg);opacity:.84}
 /* 16 */
 .d16 .panel.coast .readings{width:41%;gap:calc(2.1*var(--uy));padding-left:1.4cqw}
-.d16 .headline strong{font-size:2.22em;color:var(--battery)}
+.d16 .headline strong{font-size:min(2em,calc(48cqw / var(--chars)));color:var(--battery)}
 .d16 .inline .badge{font-size:1.11em}
 .d16 .odometer{font-size:.9em!important}
 .d16 .pills{padding:calc(.5*var(--v)) var(--g) var(--v)}
@@ -114,7 +114,7 @@
 .d17 .panel{align-items:stretch;gap:2.5cqw}
 .d17 .panel .batterybox{width:28%;padding:calc(var(--v)*.9) 2.6cqw;border-radius:2.5cqw;color:#14251e;background:linear-gradient(140deg,#ffffff36,transparent),var(--battery);justify-content:space-around;position:relative}
 .d17 .batterybox .headline em,.d17 .batterybox .control,.d17 .batterybox .label{color:inherit}
-.d17 .batterybox .headline strong{font-size:2.45em}
+.d17 .batterybox .headline strong{font-size:min(2.45em,calc(33cqw / var(--chars)))}
 .d17 .batterybox .headline em{font-weight:550;font-size:.81em}
 .d17 .cells{height:calc(4.25*var(--uy));border-radius:.6cqw;mask:repeating-linear-gradient(90deg,black 0 8.3%,transparent 8.3% 10%);background:#123d242e}
 .d17 .cells i{background:#1b3c2a;border-radius:0}
@@ -130,12 +130,12 @@
 /* 18 */
 .d18 .panel{gap:0;align-items:center;padding:calc(.92*var(--v)) calc(.5*var(--g));background:radial-gradient(ellipse at center,#3d444e70,transparent 68%)}
 .d18 .dial{width:26.8cqw}
-.d18 .dial strong{font-size:1.38em}.d18 .dial.odometer strong{font-size:1em}
+.d18 .dial strong{font-size:min(1.38em,calc(29cqw / var(--chars)))}.d18 .dial.odometer strong{font-size:min(1em,calc(29cqw / var(--chars)))}
 .d18 .dial em{font-size:.62em}.d18 .dial>span{gap:.61cqw}
 .d18 .readings{flex:1;gap:calc(1*var(--uy))}
 .d18 .stage{--car:89%}
 .d18 .headline{align-self:center}
-.d18 .headline strong{font-size:1.47em}
+.d18 .headline strong{font-size:min(1.47em,calc(54cqw / var(--chars)))}
 /* 19 */
 .d19 .panel{gap:1.6cqw;padding:var(--v) var(--g);background:radial-gradient(ellipse at 50% 80%,#fff9,transparent)}
 .d19 .sidekeys{padding:0;display:flex;flex-direction:column;gap:1.3cqw;width:18cqw;align-self:stretch}
@@ -152,7 +152,7 @@
 .d20 .speedlines{position:absolute;inset:-1px -13% -1px 47%;z-index:-1;background:linear-gradient(105deg,transparent 4%,var(--accent) 4% 5%,transparent 5% 7%,var(--accent) 7% 9%,transparent 9% 12%,var(--accent) 12% 65%,color-mix(in srgb,var(--accent) 75%,black) 65%);transform:skewX(-11deg)}
 .d20 .readings{width:43%;gap:calc(1.6*var(--uy));padding-left:.55cqw}
 .d20 .headline em{font-size:.7em;letter-spacing:.13em;text-transform:uppercase;font-weight:650}
-.d20 .headline strong{font-family:Impact,"Arial Narrow",sans-serif;font-style:italic;letter-spacing:0;font-size:2.69em;line-height:1.16}
+.d20 .headline strong{font-family:Impact,"Arial Narrow",sans-serif;font-style:italic;letter-spacing:0;font-size:min(2.69em,calc(58cqw / var(--chars)));line-height:1.16}
 .d20 .headline small{font-size:.48em;line-height:1;text-transform:uppercase}
 .d20 .stripe{mask:repeating-linear-gradient(90deg,black 0 3.6%,transparent 3.6% 4.7%);height:calc(1.85*var(--uy));border-radius:0;transform:skew(-20deg)}
 .d20 .stripe i{border-radius:0}

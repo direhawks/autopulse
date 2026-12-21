@@ -77,6 +77,7 @@ def layouts(page):
           const buttons=[...root.querySelectorAll('.control')];
           const sensors=[...root.querySelectorAll('.info')];
           if (buttons.length!==12 || sensors.length!==6 || box.scrollWidth>width+1 ||
+              sensors.some(b=>!b.querySelector('.ico')?.getBoundingClientRect().width) ||
               picture.clientHeight===0 || getComputedStyle(picture).objectFit!=='contain' ||
               card.getCardSize()!==Math.ceil(card.getBoundingClientRect().height/50))
             bad.push([width,design,'geometry']);
@@ -157,6 +158,117 @@ def settings(page):
     print("Editor, images, scaling, margins and hidden fields passed.")
 
 
+def vehicle_buttons(page):
+    # Reconfigure the same card and editor to check legacy settings and new slots.
+    page.evaluate("""() => {
+      Object.assign(ha.states,{
+        'lock.cargo':{state:'locked',attributes:{friendly_name:'Cargo'}},
+        'select.target':{state:'20 °C',attributes:{options:['Low','20 °C','22 °C','High']}},
+        'number.target':{state:'21',attributes:{min:16,max:30,step:.5,unit_of_measurement:'°C'}}
+      });
+      ha.states[config.lock].state='locked';
+      ha.states[config.climate].state='off';
+      window.config={design:16,lock:config.lock,climate:config.climate,soc:config.soc,
+                     image:config.image,actions:{lock:'confirm'}};
+      window.calls=[];
+      ha.callService=(d,s,data)=>calls.push([d,s,data]);
+      card.setConfig(config);
+      editor.setConfig(config);
+    }""")
+    def field(name):
+        return page.locator(f'autopulse-editor [data-key="{name}"]')
+
+    def tap(key):
+        page.locator(f'autopulse-card button[data-key="{key}"]').click()
+
+    page.locator('details[data-section="controls"] summary').click()
+    field("control").select_option("lock")
+    assert field("actions.lock").input_value() == "confirm"
+    field("actions.lock").select_option("toggle")
+    tap("lock")
+    assert page.evaluate("calls.shift()") == ["lock", "unlock", {"entity_id": "lock.vehicle_lock"}]
+    field("control").select_option("lock_2")
+    field("lock_2").select_option("lock.cargo")
+    field("labels.lock_2").fill("Bagagerum")
+    assert field("actions.lock_2").input_value() == "confirm"
+    page.once("dialog", lambda dialog: dialog.accept())
+    tap("lock_2")
+    assert page.evaluate("calls.shift()") == ["lock", "unlock", {"entity_id": "lock.cargo"}]
+    page.locator('[data-type="control"][data-move="up"]').click()
+    assert page.evaluate("config.order") == ["lock", "lock_2", "climate"]
+    field("control").select_option("cabin_temp")
+    field("cabin_temp").select_option("select.target")
+    field("control").select_option("climate")
+    field("ac_targets.climate").select_option("cabin_temp")
+    tap("climate")
+    modal = page.locator("dialog.ap-temperature")
+    modal.locator(".plus").click()
+    assert modal.locator("output").inner_text() == "22 °C"
+    modal.locator(".cancel").click()
+    page.wait_for_function("!card.pending")
+    assert page.evaluate("calls.length") == 0
+    tap("climate")
+    modal.locator("select").select_option("22 °C")
+    modal.locator(".apply").click()
+    page.wait_for_function("!card.pending")
+    assert page.evaluate("calls.splice(0)") == [
+        ["select", "select_option", {"entity_id": "select.target", "option": "22 °C"}],
+        ["switch", "turn_on", {"entity_id": "switch.vehicle_climate"}]
+    ]
+    page.evaluate("ha.states[config.climate].state='on'; card.hass=ha")
+    tap("climate")
+    assert page.evaluate("calls.shift()") == ["switch", "turn_off", {"entity_id": "switch.vehicle_climate"}]
+    field("control").select_option("cabin_temp_2")
+    field("cabin_temp_2").select_option("number.target")
+    tap("cabin_temp_2")
+    modal.locator(".minus").click()
+    modal.locator(".apply").click()
+    page.wait_for_function("!card.pending")
+    assert page.evaluate("calls.shift()") == ["number", "set_value", {"entity_id":"number.target","value":20.5}]
+    field("control").select_option("cabin_temp")
+    page.locator('[data-remove="cabin_temp"]').click()
+    assert page.evaluate("!config.ac_targets && !config.cabin_temp && !!config.cabin_temp_2")
+    assert page.locator("aside").evaluate("el=>el.scrollWidth<=el.clientWidth")
+    for design in [16, 17]:
+        page.evaluate("design=>card.setConfig({...config,design})", design)
+        assert page.locator(".info.soc .ico-soc").is_visible()
+    print("Repeated controls, direct locks, AC setpoints and battery icons passed.")
+
+
+def remote_climate(page):
+    # The dashboard shows labels, the integration expects its raw option keys.
+    page.evaluate("""() => {
+      const climate='switch.fordpass_vehicle_ignition', cabin_temp='select.fordpass_vehicle_rcctemperature';
+      ha.states[climate]={state:'off',attributes:{}};
+      ha.states[cabin_temp]={state:'20_0',attributes:{options:['lo','16_0','20_0','20_5','30_0','hi']}};
+      window.config={design:16,climate,cabin_temp,actions:{climate:'confirm'},ac_targets:{climate:'cabin_temp'}};
+      window.calls=[];
+      card.setConfig(config);
+    }""")
+    cabin = page.locator('autopulse-card button[data-key="cabin_temp"]')
+    modal = page.locator("dialog.ap-temperature")
+    assert cabin.locator(".status").inner_text() == "20.0 °C"
+    cabin.click()
+    modal.locator("select").select_option("lo")
+    assert modal.locator("output").inner_text() == "❄|MIN"
+    modal.locator(".apply").click()
+    page.wait_for_function("!card.pending")
+    assert page.evaluate("calls.splice(0)") == [
+        ["select", "select_option", {"entity_id": "select.fordpass_vehicle_rcctemperature", "option": "lo"}]
+    ]
+    page.locator('autopulse-card button[data-key="climate"]').click()
+    assert modal.locator(".apply").inner_text() == "Fjernstart"
+    modal.locator(".plus").click()
+    assert modal.locator("output").inner_text() == "20.5 °C"
+    modal.locator(".apply").click()
+    page.wait_for_function("!card.pending")
+    assert page.evaluate("calls.splice(0)") == [
+        ["select", "select_option", {"entity_id": "select.fordpass_vehicle_rcctemperature", "option": "20_5"}],
+        ["switch", "turn_on", {"entity_id": "switch.fordpass_vehicle_ignition"}],
+    ]
+    print("Remote climate, raw temperature options and explicit start confirmation passed.")
+
+
 with sync_playwright() as pw:
     browser = pw.chromium.launch(executable_path=os.getenv("CHROMIUM_PATH"))
     page = browser.new_page(device_scale_factor=2, reduced_motion="reduce")
@@ -170,5 +282,7 @@ with sync_playwright() as pw:
     layouts(page)
     actions(page)
     settings(page)
+    vehicle_buttons(page)
+    remote_climate(page)
     assert not errors, errors
     browser.close()

@@ -1,7 +1,14 @@
 /* Full configuration. Controls wrap into balanced rows at each column width. */
 .filled{--rh:calc(1cqw * var(--sy));--keygap:1cqw;--kico:calc(clamp(16px,4.35cqw,26px)*var(--is))}
 .filled .inline{display:flex;align-items:center;justify-content:space-between;gap:.8cqw;min-width:0}
-.filled .info.painted,.filled .info.painted .ico,.filled .info.painted strong,.filled .info.painted b{color:var(--local)}
+.filled .info.painted{color:var(--local)}
+.filled .headline:has(>.ico){flex-direction:row;align-items:center;gap:1cqw}
+.filled .headline em{display:flex;align-items:center;gap:.8cqw}
+.filled .headline em .ico{width:calc(3cqw * var(--is));height:calc(3cqw * var(--is));color:inherit}
+.filled :is(.quick>div:first-child,.ecodata,.topline,.inline,.metrics){flex-wrap:wrap;row-gap:1cqw}
+.filled :is(.quick>div:first-child,.ecodata,.topline,.inline,.metrics)>.info{flex-shrink:0}
+.filled.d4 .metrics,.filled.d13 .readings,.filled.d17 .batterybox{min-width:min-content}
+.filled.d11 .coast .readings{width:41%}
 .filled .info.words strong{font-size:min(3cqw,1em)}
 .filled .info.words:not(.readout) b{font-size:.84em}
 .filled .info.energized:not(.painted){color:var(--accent)}
@@ -141,7 +148,7 @@
 .filled.d20 .padgrid.flush .control.on{box-shadow:inset 0 -2px var(--accent);border-radius:.8cqw}
 .filled.d20 .padgrid.flush .control{gap:1.15cqw}
 .filled .padgrid .control.painted{box-shadow:inset 0 0 0 1.3px var(--local)}
-.filled .info.painted .ico,.filled .info.painted em,.filled .info.painted strong,.filled .info.painted b{color:var(--local)}
+.ap.filled .info.painted[data-key] :is(.ico,em,strong,b){color:var(--local)}
 .filled .info,.filled .control{min-width:0}
 .filled.noimage.d17 .garage{gap:calc(2.5*var(--rh))}
 @container(max-width:425px){

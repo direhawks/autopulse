@@ -34,7 +34,10 @@ function apTemplate(hass, config, imageMarkup, state=AutoCore.read(hass,config))
   const perc=key=>key==='soc'?state.soc/100:key==='odometer'?Math.min(1,state.odometer/apNum(c.odometer_max,30000,1,1e9)):null;
   const activeColor=k=>/^#[\da-f]{6}$/i.test(c.colors?.[k])?c.colors[k]:'';
   const skin=k=>activeColor(k)?` style="--local:${activeColor(k)};--accent:var(--local)"`:'';
-  const icon=(k,active=true)=>apIcon(Object.hasOwn(AP_ICONS,c.icons?.[k])?c.icons[k]:k==='lock'&&active===false?'unlock':k);
+  function icon(k,active=true,base=k) {
+    const symbol=base==='cabin_temp'?'cabin':base==='lock'&&active===false?'unlock':base;
+    return apIcon(Object.hasOwn(AP_ICONS,c.icons?.[k])?c.icons[k]:symbol);
+  }
   function val(k){
     const t=slots[k];
     return t?`${esc(t.value)}${t.unit?`<small>${esc(t.unit)}</small>`:''}`:'';
@@ -46,8 +49,10 @@ function apTemplate(hass, config, imageMarkup, state=AutoCore.read(hass,config))
   }
   const glyph=k=>slots[k]?icon(slots[k].key):'';
   const caption=k=>esc(slots[k]?.label);
+  // Large readings can move into narrower headline or dial slots.
+  const strong=k=>slots[k]?`<strong style="--chars:${Math.max(1,String(slots[k].value+(slots[k].unit||'')).length)}">${val(k)}</strong>`:'';
   const badge=k=>info(k,`${glyph(k)}<b>${val(k)}</b>`,'badge');
-  const big=(k,sub=false)=>info(k,`${sub?`<em>${caption(k)}</em>`:''}<strong>${val(k)}</strong>`,'headline');
+  const big=(k,sub=false)=>info(k,`${sub?`<em>${glyph(k)}${caption(k)}</em>`:glyph(k)}${strong(k)}`,'headline');
   const metrics=(...keys)=>`<div class="metrics">${keys.map(k=>info(k,`<span class="caption">${glyph(k)}${caption(k)}</span><strong>${val(k)}</strong>`)).join('')}</div>`;
   const track=(key='soc',cls='')=>{
     const t=slots[key],p=perc(t?.key);
@@ -70,7 +75,7 @@ function apTemplate(hass, config, imageMarkup, state=AutoCore.read(hass,config))
     const name=esc(label),desc=esc(status);
     const lab=c.show_labels===false?'':`<span class="label">${name}</span>`;
     const ss=c.show_state===false?'':`<span class="status">${desc}</span>`;
-    return `<button type="button" class="control ${key} ${type}${activeColor(key)?' painted':''}"${skin(key)} data-key="${key}" aria-label="${name} · ${desc}" title="${name} · ${desc}"${t.action==='toggle'&&active!==null?` aria-pressed="${active}"`:''}><span class="ic">${icon(key,active)}</span>${lab||ss?`<span class="ct">${lab}${ss}</span>`:''}<span class="switch"></span></button>`;
+    return `<button type="button" class="control ${t.type} ${type}${activeColor(key)?' painted':''}"${skin(key)} data-key="${key}" aria-label="${name} · ${desc}" title="${name} · ${desc}"${t.action==='toggle'&&active!==null?` aria-pressed="${active}"`:''}><span class="ic">${icon(key,active,t.type)}</span>${lab||ss?`<span class="ct">${lab}${ss}</span>`:''}<span class="switch"></span></button>`;
   }
   const row=(arr,cls)=>arr.length?`<div class="controls ${cls}" style="--n:${arr.length}">${arr.map(control).join('')}</div>`:'';
   function keys(arr=controls,max=6,style=''){
@@ -91,7 +96,7 @@ function apTemplate(hass, config, imageMarkup, state=AutoCore.read(hass,config))
     const arc=ring?360:256, rotation=ring?-90:90+(360-arc)/2;
     const ticks=Array.from({length:41},(_,i)=>`<path d="M92 50H${i%5?94:96}" stroke="currentColor" opacity="${i%5?.4:.9}" stroke-width="${i%5?.7:1.15}" transform="rotate(${rotation+arc*i/40} 50 50)"/>`).join('');
     const svg=`<svg aria-hidden="true" class="dialring" viewBox="0 0 100 100"><g fill="none" stroke-width="${ring?5:4}" stroke-linecap="round" transform="rotate(${rotation} 50 50)"><circle cx="50" cy="50" r="38" stroke="var(--faint)" pathLength="360" stroke-dasharray="${arc} 360"/>${p?`<circle class="meter" cx="50" cy="50" r="38" stroke="currentColor" pathLength="360" stroke-dasharray="${arc*p} 360"/>`:''}</g>${ring?'':ticks}</svg>`;
-    return info(k,`${svg}<span>${glyph(k)}<strong>${val(k)}</strong><em>${caption(k)}</em></span>`,'dial');
+    return info(k,`${svg}<span>${glyph(k)}${strong(k)}<em>${caption(k)}</em></span>`,'dial');
   }
   const rest=minor();
   let body='';
@@ -103,7 +108,7 @@ function apTemplate(hass, config, imageMarkup, state=AutoCore.read(hass,config))
       body=keys(controls,4,'flush')+stage()+`<div class="twotracks"><div>${badge('soc')}${powerbar()}${badge('range')}</div>${odo?`<div>${odo}${track('odometer')}</div>`:''}</div>`+rest;
       break;
     case 3:
-      body=`<div class="instruments">${dial('soc')}${dial('odometer')}${info('range',`${glyph('range')}<strong>${val('range')}</strong><em>${caption('range')}</em>`,'centerreadout')}</div>`+stage()+rest+keys();
+      body=`<div class="instruments">${dial('soc')}${dial('odometer')}${info('range',`${glyph('range')}${strong('range')}<em>${caption('range')}</em>`,'centerreadout')}</div>`+stage()+rest+keys();
       break;
     case 4:
       body=`<div class="studio"><div class="sweep"></div><div class="studioleft">${title}${stage()}</div>${metrics('range','soc','odometer')}</div>`+rest+keys();
@@ -113,8 +118,8 @@ function apTemplate(hass, config, imageMarkup, state=AutoCore.read(hass,config))
       break;
     case 6:{
       const head=controls.slice(0,3),tail=controls.slice(3,6);
-      if(!c.order&&head.length===3&&head[0].key==='lock'&&head[2].key==='defrost')head.reverse();
-      if(!c.order&&tail[0]?.key==='port')tail.push(tail.shift());
+      if(!c.order&&head.length===3&&head[0].type==='lock'&&head[2].type==='defrost')head.reverse();
+      if(!c.order&&tail[0]?.type==='port')tail.push(tail.shift());
       body=`<div class="schematic">${row(head,'upper')}${stage()}${row(tail,'lower')}</div>`+metrics('soc','range','odometer')+rest+keys(controls.slice(6));
       break;}
     case 7:
