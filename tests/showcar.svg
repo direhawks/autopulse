@@ -1,0 +1,73 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 240">
+  <title>Silver electric crossover</title>
+  <defs>
+    <linearGradient id="pearl" x2="0" y2="1">
+      <stop stop-color="#f8ffff"/>
+      <stop offset=".23" stop-color="#92a9be"/>
+      <stop offset=".38" stop-color="#f3fbff"/>
+      <stop offset=".45" stop-color="#bacddd"/>
+      <stop offset=".54" stop-color="#f6fcff"/>
+      <stop offset=".81" stop-color="#8da3b7"/>
+      <stop offset=".93" stop-color="#ddebfa"/>
+      <stop offset="1" stop-color="#647690"/>
+    </linearGradient>
+    <linearGradient id="glass" x2=".28" y2="1">
+      <stop stop-color="#101829"/>
+      <stop offset=".47" stop-color="#3d5267"/>
+      <stop offset="1" stop-color="#0b101b"/>
+    </linearGradient>
+    <linearGradient id="alloy" x2=".32" y2="1">
+      <stop stop-color="#fbffff"/>
+      <stop offset=".5" stop-color="#94a7ba"/>
+      <stop offset="1" stop-color="#effaff"/>
+    </linearGradient>
+    <radialGradient id="tyre">
+      <stop offset=".69" stop-color="#05080f"/>
+      <stop offset=".86" stop-color="#262b37"/>
+      <stop offset="1" stop-color="#090b13"/>
+    </radialGradient>
+    <path id="spoke" d="M-5-7-13-40-7-42 2-17 13-38 20-36 6-7Z"/>
+    <g id="wheel">
+      <circle r="60" fill="url(#tyre)"/>
+      <circle r="43" fill="#121720" stroke="url(#alloy)" stroke-width="3"/>
+      <circle r="30" fill="#353c48" stroke="#181d27" stroke-width="3"/>
+      <g fill="url(#alloy)">
+        <use href="#spoke"/>
+        <use href="#spoke" transform="rotate(72)"/>
+        <use href="#spoke" transform="rotate(144)"/>
+        <use href="#spoke" transform="rotate(216)"/>
+        <use href="#spoke" transform="rotate(288)"/>
+        <circle r="11"/>
+      </g>
+      <circle r="6" fill="#293340"/>
+    </g>
+  </defs>
+  <ellipse cx="318" cy="227" rx="283" ry="7" fill="#000" opacity=".38"/>
+  <path fill="#101620" d="M15 151 52 114 510 78 620 130 627 174 612 187 551 195 440 201 178 201 72 197 14 191Z"/>
+  <path fill="url(#pearl)" d="M12 160 19 131 15 121 32 102Q49 87 172 76L263 27Q307 3 415 13Q463 17 510 36L579 62 594 65 607 76 617 87 614 110 626 126 630 155 615 172 581 182C575 71 443 76 440 181L431 189 209 189 202 179C196 77 73 77 66 182L23 180Z"/>
+  <path fill="#1b2532" d="M13 160 24 174 65 176 69 151C91 78 187 84 204 158L211 181 431 181 442 153C467 75 568 93 578 157L581 173 622 159 629 151 628 176 580 191 441 194 427 199 208 199 66 191 12 185Z"/>
+  <path fill="#536679" d="M206 188 428 188 401 193 218 193ZM585 177 624 162 617 173 583 182Z"/>
+  <path fill="#0c1421" d="M163 79Q249 29 280 21Q324 9 399 14Q452 16 507 37L574 62 608 63 594 69 541 68Q416 80 163 79Z"/>
+  <path fill="url(#glass)" d="M206 74Q263 36 293 29Q313 24 356 24L346 72ZM373 24Q416 24 448 32L477 65 372 71ZM460 34Q510 48 540 62L492 64Z"/>
+  <path fill="#c8e9ff" opacity=".16" d="M221 66Q292 20 356 24L324 45 259 57ZM373 24 373 38 448 32Q412 23 373 24"/>
+  <path fill="#0f1822" d="M509 37 588 48 596 54 579 54 611 76 590 68Z"/>
+  <path fill="none" stroke="#f3fcff" stroke-width="3" d="M208 65Q266 28 297 23Q397 4 489 36"/>
+  <path fill="#60768b" opacity=".62" d="M176 100Q294 109 428 91L530 78 433 102 202 111Z"/>
+  <path fill="#effaff" d="M69 111Q103 86 178 97Q263 108 490 82L583 76 477 89Q237 114 174 102 114 91 69 111Z"/>
+  <path fill="#647b93" opacity=".7" d="M213 171 378 144Q414 137 450 111L427 167 413 177 228 177Z"/>
+  <path fill="#fff" opacity=".66" d="M213 171Q409 135 450 111 418 146 213 171Z"/>
+  <g fill="none" stroke="#56677a" stroke-width="1.7">
+    <path d="M214 78Q191 99 218 176L227 181M360 75 357 179M483 72 478 96 442 133 424 178M174 78 73 93 48 105"/>
+  </g>
+  <path fill="#334253" d="M307 91h28l-3 5h-24ZM433 84h27l-3 5h-24Z"/>
+  <path fill="#111e2a" d="M227 76 237 84 227 91 208 83 207 73Q230 47 247 70L242 78Z"/>
+  <path fill="url(#alloy)" d="M211 72Q229 51 245 70L239 73Z"/>
+  <path fill="#1a2433" d="M18 117 30 104 94 102 62 115 33 120ZM15 149 46 132 36 165 12 162Z"/>
+  <path fill="#fff" d="M23 114 31 106 88 104 58 110 38 110 32 115Z"/>
+  <path fill="#b0edff" d="M19 150 40 136 30 148 28 158Z"/>
+  <path fill="#41152a" d="M548 81 613 77 616 93 586 99Z"/>
+  <path fill="#ff4356" d="M560 83 614 81 615 88 598 96 605 86Z"/>
+  <path fill="#ae2637" d="M593 152 624 144 621 151 594 157Z"/>
+  <use href="#wheel" x="135" y="172"/>
+  <use href="#wheel" x="510" y="172"/>
+</svg>
