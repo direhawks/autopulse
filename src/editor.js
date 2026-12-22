@@ -5,7 +5,7 @@ class AutoPulseEditor extends HTMLElement {
     this.settings = {};
     this.families = {
       control: {limit:12, order:'order', noun:'knap'},
-      sensor: {limit:AutoCore.sensors.length, order:'sensor_order', noun:'sensor'}
+      sensor: {order:'sensor_order', noun:'sensor'}
     };
     this.current = {control:null,sensor:null};
     this.adding = {};
@@ -49,6 +49,7 @@ class AutoPulseEditor extends HTMLElement {
     if (!this.fields) return;
     this.updateImagePicker();
     this.updateSources();
+    this.placement.sync();
   }
   updateImagePicker() {
     // Keep the text field available even when HA has not loaded its selector.
@@ -95,11 +96,12 @@ class AutoPulseEditor extends HTMLElement {
   }
   orderFor(type) {
     if (type==='control') return AutoCore.controlKeys(this.settings);
-    const keys = AutoCore.sensors;
+    const keys = this.settings.free_layout?.enabled===true ? [...AutoCore.sensors,...AutoCore.customSensors] : AutoCore.sensors;
     const saved = this.settings.sensor_order;
     return Array.isArray(saved) ? [...new Set([...saved,...keys])].filter(key=>keys.includes(key)) : [...keys];
   }
   defaultIcon(key) {
+    if (AutoCore.customSensors.includes(key)) return 'bolt';
     const type = AutoCore.buttonType(key);
     return type==='cabin_temp' ? 'cabin' : type || key;
   }
@@ -144,7 +146,7 @@ class AutoPulseEditor extends HTMLElement {
       }
     } else {
       const button = AutoCore.buttonType(key);
-      if ((button || AutoCore.sensors.includes(key)) && value !== next[key]) {
+      if ((button || AutoCore.sensors.includes(key) || AutoCore.customSensors.includes(key)) && value !== next[key]) {
         if (button) {
           const assigned = AutoCore.controlKeys(next);
           if (value && !next[key]) {
@@ -164,6 +166,12 @@ class AutoPulseEditor extends HTMLElement {
           if (key==='odometer') delete next.show_odometer;
         }
         if (!value) {
+          if (!button && next.free_layout?.items?.[key]) {
+            const items={...next.free_layout.items};
+            delete items[key];
+            next.free_layout={...next.free_layout,items};
+          }
+          if (!button) this.placement.history=[];
           for (const prop of ['labels','icons','colors']) this.setPart(next,prop+'.'+key,undefined);
         }
       }
@@ -195,7 +203,7 @@ class AutoPulseEditor extends HTMLElement {
       empty.hidden = Boolean(current);
       const options = [empty];
       const domains = this.domains[AutoCore.buttonType(key) || key] ?? this.domains[type];
-      const filtered = names.filter(([id])=>domains.includes(id.split('.')[0]));
+      const filtered = AutoCore.customSensors.includes(key) ? names : names.filter(([id])=>domains.includes(id.split('.')[0]));
       const seen = new Set(), duplicates = new Set();
       for (const [,name] of filtered) {
         if (seen.has(name)) duplicates.add(name);
@@ -214,12 +222,14 @@ class AutoPulseEditor extends HTMLElement {
   }
   syncChooser(type,set,paint) {
     const cfg = this.settings, f = this.fields, picker = f[type];
-    const {limit,noun} = this.families[type];
+    const {noun} = this.families[type];
     const sequence = this.orderFor(type);
     const assigned = sequence.filter(k=>cfg[k]);
+    const limit = type==='control' ? this.families.control.limit : sequence.length;
+    const custom = AutoCore.customSensors.find(k=>!cfg[k]);
     const available = type==='control'
       ? AutoCore.buttonTypes.map(base=>AutoCore.nextButtonKey(cfg,base)).filter(Boolean)
-      : sequence.filter(k=>!cfg[k]);
+      : sequence.filter(k=>!cfg[k] && (!AutoCore.customSensors.includes(k) || k===custom));
     const hidden = k=>cfg.hidden?.[k]===true || (k==='odometer' && cfg.show_odometer===false);
     if (!assigned.includes(this.current[type]) &&
         !(this.adding[type] && available.includes(this.current[type]))) {
@@ -234,8 +244,8 @@ class AutoPulseEditor extends HTMLElement {
     chooser.querySelector('[data-move=down]').disabled = index<0 || index===assigned.length-1;
     chooser.querySelector('small').textContent = assigned.length+' af '+limit+' i brug';
     const choices = [
-      ['På kortet',assigned.map((k,i)=>[k,(i+1)+' · '+AutoCore.labelFor(cfg,k)+(hidden(k)?' · skjult':'')])],
-      ['Tilføj '+noun,available.map(k=>[k,'+ Tilføj '+AutoCore.labels[AutoCore.buttonType(k) || k]])]
+      ['På kortet',assigned.map((k,i)=>[k,(i+1)+' · '+AutoCore.labelFor(cfg,k,this.home?.states?.[cfg[k]])+(hidden(k)?' · skjult':'')])],
+      ['Tilføj '+noun,available.map(k=>[k,'+ Tilføj '+(AutoCore.labels[AutoCore.buttonType(k) || k] || 'valgfri sensor')])]
     ];
     const signature = JSON.stringify(choices);
     if (picker.apChoices!==signature) {
@@ -269,6 +279,9 @@ class AutoPulseEditor extends HTMLElement {
     const entity = String(cfg[key]||'');
     slot.querySelector('.item-settings').hidden = !entity;
     slot.querySelector('[data-remove]').hidden = !entity;
+    if (type==='sensor') {
+      slot.querySelector('[data-locate]').hidden=cfg.free_layout?.enabled!==true || hidden(key);
+    }
     if (!entity) return;
     set('hidden.'+key,hidden(key));
     set('labels.'+key,cfg.labels?.[key] ?? '');
@@ -344,6 +357,7 @@ class AutoPulseEditor extends HTMLElement {
     set('image',typeof cfg.image==='string' ? cfg.image : cfg.image?.media_content_id ?? '');
     this.updateImagePicker();
     set('auto_width',cfg.auto_width !== false);
+    set('free_layout.enabled',cfg.free_layout?.enabled===true);
     f.width.parentElement.hidden = f.auto_width.checked;
     for (const [key,[,,,initial,unit]] of Object.entries(this.dimensions)) {
       const [group,item] = key.split('.');
@@ -361,6 +375,7 @@ class AutoPulseEditor extends HTMLElement {
     for (const key of Object.keys(this.visibility)) set(key,cfg[key] !== false);
     for (const type of Object.keys(this.families)) this.syncChooser(type,set,paint);
     this.updateSources();
+    this.placement.sync();
   }
 
   render() {
@@ -395,6 +410,7 @@ class AutoPulseEditor extends HTMLElement {
         </div><select ${attrs(key)} id="entity-${key}" aria-label="Entitet til ${label}"></select>
         ${button==='cabin_temp' ? '<small>Vælg bilens temperaturvælger eller klimastyring. Den målte temperatur vises under Sensorer.</small>' : ''}</div>
         <div class="fields item-settings">
+          ${type==='sensor' ? '<button type="button" data-locate="'+key+'">Placér på kortet</button>' : ''}
           ${toggle('hidden.'+key,'Skjul '+noun)}
           <label>Navn<input type="text" ${attrs('labels.'+key)} placeholder="${label}" maxlength="48"></label>
           <div class="symbol"><span class="icon-sample" aria-hidden="true"></span>${select('icons.'+key,'Ikon')}</div>
@@ -440,7 +456,16 @@ class AutoPulseEditor extends HTMLElement {
       summary:hover,details[open] summary{color:var(--accent);background:#20353c}
       .fields{display:grid;grid-template-columns:minmax(0,1fr);gap:14px;padding:14px}
       ha-selector{display:block;width:100%;overflow-wrap:anywhere;--primary-text-color:var(--fg);--secondary-text-color:var(--sub)}
-      .item,.item-settings{padding:0;gap:12px}
+      .item,.item-settings,.placement,.place-options{padding:0;gap:12px}
+      .place-menu{display:flex;align-items:end;gap:8px}
+      .place-menu label{flex:1}
+      .place-menu .row{align-self:center;justify-content:start}
+      .place-menu button{width:auto;flex:none}
+      .coords{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px}
+      .overlap{color:#ffd69a}
+      .workspace{min-width:0}
+      .place-options{border-top:1px solid var(--edge);padding-top:10px}
+      .placement output{font-size:12px}
       .slot-head,.sequence,.symbol,.remove{display:flex;align-items:center;gap:7px}
       .slot-head{justify-content:space-between}
       .sequence{margin-top:5px}
@@ -489,6 +514,8 @@ class AutoPulseEditor extends HTMLElement {
         <label>Bilens navn<input type="text" ${attrs('name')} placeholder="Valgfrit" maxlength="60"></label>
         <label>Billedsti i Home Assistant<input type="text" ${attrs('image')} placeholder="/local/icons/bil.jpg" spellcheck="false"></label>
         <small>Hele billedet tilpasses automatisk. Størrelsen kan finjusteres under Tilpas størrelse.</small>`)}
+      ${group('placement','Placering','M12 2v20M2 12h20M8 6l4-4 4 4M8 18l4 4 4-4M6 8l-4 4 4 4m12-8 4 4-4 4',
+        toggle('free_layout.enabled','Fri placering')+ApPlacement.markup())}
       ${group('size','Tilpas størrelse','M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6M3 3l6 6m6 6 6 6',`
         ${toggle('auto_width','Automatisk bredde')}
         ${sizes.map(slider).join('')}
@@ -507,7 +534,8 @@ class AutoPulseEditor extends HTMLElement {
       ${group('controls','Knapper og handlinger','M3 7h6m4 0h8M3 17h9m4 0h5M13 7a2 2 0 1 1-4 0 2 2 0 0 1 4 0M16 17a2 2 0 1 1-4 0 2 2 0 0 1 4 0',chooser('control'))}
     </section>`;
     this.fields = Object.fromEntries([...root.querySelectorAll('[data-key]')].map(e=>[e.dataset.key,e]));
-    for (const [label,first,last] of [['Første serie',1,10],['Kompakte',11,20]]) {
+    this.placement=new ApPlacement(this);
+    for (const [label,first,last] of [['Første serie',1,10],['Kompakte',11,20],['Panorama',21,30]]) {
       const group=document.createElement('optgroup');
       group.label=label;
       for(let n=first;n<=last;n++)group.append(new Option(n+' · '+AP_DESIGNS[n-1]+(n===AP_DEFAULT_DESIGN?' (standard)':''),String(n)));
@@ -515,12 +543,20 @@ class AutoPulseEditor extends HTMLElement {
     }
     const live = 'input[type="range"],input[type="color"],input[type="text"]';
     root.addEventListener('input',({target})=>{
-      if (target.matches(live)) this.change(target);
+      if (target.dataset.key && target.matches(live)) this.change(target);
     });
     root.addEventListener('change',({target})=>{
       if (target.dataset.key && !target.matches(live)) this.change(target);
     });
     root.addEventListener('click',({target})=>{
+      const locate = target.closest('button[data-locate]');
+      if (locate) {
+        this.placement.key=locate.dataset.locate;
+        this.placement.root.open=true;
+        this.placement.sync();
+        this.placement.root.scrollIntoView({block:'nearest'});
+        return;
+      }
       const move = target.closest('button[data-move]');
       if (move) return this.move(move.dataset.type,move.dataset.move);
       const remove = target.closest('button[data-remove]');

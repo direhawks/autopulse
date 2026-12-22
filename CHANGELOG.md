@@ -1,5 +1,11 @@
 # AutoPulse
 
+## 1.2.0
+
+- Move individual readings and the vehicle image with touch, mouse, arrow keys or sliders. Choose a starting arrangement, snap to a grid, change sizes and styles or undo edits. Automatic layouts remain the default.
+- Display six extra read-only entities in free placement mode. Each keeps its own name, icon, colour and position.
+- Add ten illustrated themes (21–30). All 30 themes support free placement.
+
 ## 1.1.0
 
 - Add multiple independent controls of the same type, up to 12 per card. Existing single controls keep their keys.

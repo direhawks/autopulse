@@ -14,6 +14,9 @@ const AutoCore = (() => {
   const buttonTypes = Object.freeze([...buttons,'cabin_temp']);
   const limit = 12;
   const sensors = Object.freeze(Object.keys(sensorNames));
+  const customSensors = Object.freeze(Array.from({length:6}, (_, i) => 'custom_' + (i + 1)));
+  const activeCustomSensors = config => config?.free_layout?.enabled === true ? customSensors : [];
+  const isSensor = (config, key) => sensors.includes(key) || activeCustomSensors(config).includes(key);
   const units = {soc:'%', range:'km', odometer:'km', charge:'', cabin:'°C', pressure:'bar'};
   const display = new Intl.NumberFormat('da-DK', {maximumFractionDigits:2});
   const normalize = value => String(value ?? '').trim().toLowerCase().replace(/[ -]+/g, '_');
@@ -45,25 +48,43 @@ const AutoCore = (() => {
     return null;
   }
   function entityFor(config, key) {
-    if ((!sensors.includes(key) && !buttonType(key)) || config?.hidden?.[key] === true ||
+    if ((!isSensor(config, key) && !buttonType(key)) || config?.hidden?.[key] === true ||
         (key === 'odometer' && config?.show_odometer === false)) return null;
     const entity = config?.[key];
-    return typeof entity === 'string' && /^[a-z_]+\.[a-z0-9_]+$/.test(entity.trim()) ? entity.trim() : null;
+    const pattern = customSensors.includes(key) ? /^[a-z0-9_]+\.[a-z0-9_]+$/ : /^[a-z_]+\.[a-z0-9_]+$/;
+    return typeof entity === 'string' && pattern.test(entity.trim()) ? entity.trim() : null;
   }
 
-  function labelFor(config, key) {
+  function labelFor(config, key, item) {
+    const override = String(config?.labels?.[key] ?? '').trim();
+    if (override) return override;
+    if (customSensors.includes(key))
+      return String(item?.attributes?.friendly_name ?? '').trim() || 'Sensor ' + key.slice('custom_'.length);
     const type = buttonType(key) || key;
     const base = type === 'cabin_temp' ? 'Kabine' : labels[type];
     const suffix = key === type ? '' : ' ' + key.slice(type.length+1);
-    return String(config?.labels?.[key] ?? '').trim() || base+suffix;
+    return base+suffix;
   }
 
   function measurement(key, raw) {
     const text = String(raw ?? '').trim();
     if (!/^-?\d+(?:[.,]\d+)?$/.test(text)) return null;
     const n = Number(text.replace(',', '.'));
-    if (!Number.isFinite(n) || (key !== 'cabin' && n < 0) || (key === 'soc' && n > 100)) return null;
+    if (!Number.isFinite(n) || (sensors.includes(key) && key !== 'cabin' && n < 0) ||
+        (key === 'soc' && n > 100)) return null;
     return n;
+  }
+
+  function customReading(key, entity, item) {
+    const text = String(item?.state ?? '').trim();
+    const state = normalize(text);
+    if (!state || ['none','unknown','unavailable'].includes(state))
+      return {value:state === 'unknown' ? 'Ukendt' : 'Utilgængelig', unit:'', active:null};
+    if (/^(?:binary_)?sensor\./.test(entity) && (state === 'on' || state === 'off'))
+      return {value:state === 'on' ? 'Til' : 'Fra', unit:'', active:state === 'on'};
+    const n = measurement(key, text);
+    return {value:n === null ? text : display.format(n),
+      unit:String(item?.attributes?.unit_of_measurement ?? '').trim(), active:null};
   }
 
   function charging(state) {
@@ -132,7 +153,7 @@ const AutoCore = (() => {
     const entity = entityFor(config, key);
     if (!entity) return null;
     const info = {entity, action: 'more-info'};
-    if (sensors.includes(key)) return {intent: info};
+    if (isSensor(config, key)) return {intent: info};
     const domain = entity.split('.')[0];
     const state = normalize(hass?.states?.[entity]?.state);
     const type = buttonType(key);
@@ -166,13 +187,16 @@ const AutoCore = (() => {
   function read(hass, config = {}) {
     const controls = controlKeys(config).map(key => resolve(hass, config, key)?.control).filter(Boolean);
     const result = {soc:null, range:null, odometer:null, controls, sensors:[]};
-    for (const key of ordered(sensors, config?.sensor_order)) {
+    const keys = ordered([...sensors,...activeCustomSensors(config)], config?.sensor_order);
+    for (const key of keys) {
       const entity = entityFor(config, key);
       if (!entity) continue;
       const item = hass?.states?.[entity];
-      const label = labelFor(config, key);
+      const label = labelFor(config, key, item);
       let value, unit = '', active = null;
-      if (key === 'charge') {
+      if (customSensors.includes(key)) {
+        ({value, unit, active} = customReading(key, entity, item));
+      } else if (key === 'charge') {
         [active, value] = charging(normalize(item?.state));
       } else {
         const n = measurement(key, item?.state);
@@ -186,9 +210,9 @@ const AutoCore = (() => {
   }
 
   function intent(hass,config,key) {
-    if (!sensors.includes(key) && !controlKeys(config).includes(key)) return null;
+    if (!isSensor(config, key) && !controlKeys(config).includes(key)) return null;
     return resolve(hass,config,key)?.intent ?? null;
   }
   return {labels,buttons,buttonTypes,buttonType,controlKeys,nextButtonKey,defaultAction,
-    isIgnition,isFordRemote,labelFor,sensors,read,intent};
+    isIgnition,isFordRemote,labelFor,sensors,customSensors,read,intent};
 })();

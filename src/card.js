@@ -7,7 +7,7 @@ class AutoPulseCard extends HTMLElement {
     this.frame=this.shadowRoot.querySelector('.frame');
     this.frame.addEventListener('click',e=>{
       const key=e.target.closest('button[data-key]')?.dataset.key;
-      if(key)this.tap(key);
+      if(key&&!this.designing)this.tap(key);
     });
   }
   connectedCallback(){
@@ -62,7 +62,7 @@ class AutoPulseCard extends HTMLElement {
     return /^(\/(?![\/\\])|https?:\/\/)/i.test(this.photo.url)?this.photo.url:'';
   }
   refresh(){
-    if(!this.home||!this.config)return;
+    if(!this.home||!this.config||this.dragging)return;
     const c=this.config;
     this.frame.parentElement.style.padding=['top','right','bottom','left'].map(k=>apNum(c.appearance?.['margin_'+k],0,0,64)+'px').join(' ');
     const width=c.auto_width===false?`${apNum(c.width,480,200,1200)}px`:'100%';

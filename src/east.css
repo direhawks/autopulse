@@ -1,0 +1,82 @@
+/* The free canvas owns its car and readings. */
+:is(.d26,.d27,.d28,.d29,.d30) .stage .headline strong{font-size:min(1.95em,calc(45cqw / var(--chars)))}
+:is(.d26,.d27,.d28,.d29,.d30) .stage .headline.words strong{font-size:min(1em,calc(36cqw / var(--chars)))}
+:is(.d26,.d27,.d28,.d29,.d30).noimage .stage:not(:has(.info)){display:none}
+:is(.d26,.d27,.d28,.d29,.d30).noimage .stage{min-height:0;padding:var(--v) var(--g)}
+:is(.d26,.d27,.d28,.d29,.d30).noimage .stage .vista{display:none}
+.noimage:is(.d28,.d30) .stage .readings{flex-direction:row;align-items:center;justify-content:space-evenly;flex-wrap:wrap;width:100%;padding:0;background:none}
+.noimage:is(.d28,.d30) .stage .readings:before,.noimage:is(.d28,.d30) .stage .track{display:none}
+
+.d26 .free-stage{--road-level:.82}
+.d27 .free-stage{--road-level:.83}
+.d28 .free-stage{--road-level:.81}
+.d29 .free-stage{--road-level:.76}
+.d30 .free-stage{--road-level:.82;--ground:linear-gradient(#c6966b,#654731)}
+
+/* 26 · A highway in the last light of day. */
+.d26 .stage{display:flex;flex-direction:column;--car:56%;min-height:calc(46*var(--rh));padding-top:calc(1.05 * var(--v))}
+.d26 .stage .inline{width:100%;padding-inline:max(3cqw,var(--g));filter:drop-shadow(0 .2cqw .65cqw #35182a)}
+.d26 .stage .badge.soc{font-size:1.28em;gap:1.1cqw}
+.d26 .stage .soc .ico{width:var(--i);height:var(--i)}
+.d26 .stage .vehicle{order:2;margin-block:auto calc(6*var(--rh))}
+.d26 .stage:has(.odometer) .vehicle{margin-bottom:0}
+.d26 .stage .odometer{order:3;min-height:calc(8*var(--rh));padding:0 2cqw;color:var(--text);background:var(--bg);border-radius:1cqw}
+.d26 .smallstats{border-top:0}
+.d26 .padgrid .control{border-radius:4cqw}
+.d26 .padgrid .control.on{background:color-mix(in srgb,var(--accent) 15%,transparent);border:1px solid color-mix(in srgb,var(--accent) 46%,transparent)}
+
+/* 27 · Beach sand and deep blue enamel. */
+.d27 .stage{--car:53%;min-height:calc(39*var(--rh));padding-top:calc(10*var(--rh));align-items:end}
+.d27 .stage .vehicle{margin-bottom:calc(5.5*var(--rh));transform:translateX(-5%)}
+.d27>.inline{padding:calc(1.1*var(--rh)) var(--g) calc(2.45*var(--rh));justify-content:space-evenly}
+.d27>.inline .info{font-size:1.2em}
+.d27>.inline .badge b{font-weight:680}
+.d27>.inline .badge.odometer{font-size:1em;color:var(--text)}
+.d27 .padgrid .control{background:#ffffff87;border-radius:2.6cqw}
+.d27 .padgrid .control.on{background:var(--accent);color:white}
+.d27 .padgrid .control.on .label{color:#ffffffe3}
+.d27 .padgrid .control.on .ic{color:white}
+.d27 .padgrid .control.lock.off{background:#ffdfca;color:#a73324}
+
+/* 28 · Garage telemetry and a cut-out pit wall. */
+.d28 .stage,.d30 .stage{display:flex;align-items:center;min-height:calc(35*var(--rh));gap:2cqw}
+.d28 .stage .readings,.d30 .stage .readings{flex:none;padding:var(--v) max(var(--g),2cqw);gap:calc(1.68*var(--rh));width:33%;position:relative;align-self:stretch}
+.d28 .stage .readings:before{content:'';position:absolute;inset:0 -5cqw 0 0;background:linear-gradient(101deg,var(--bg) 75%,color-mix(in srgb,var(--bg) 95%,transparent) 76%);border-right:1.3cqw solid var(--accent);transform:skewX(-10deg);transform-origin:top right;z-index:-1}
+.d28 .stage .vehicle,.d30 .stage .vehicle{flex:1;max-width:min(61%,calc(55% * var(--img)));align-self:flex-end;margin-block:calc(3.8*var(--rh)) calc(6*var(--rh))}
+.d28 .stage .readings strong,.d28 .stage .range b{font-weight:800;font-style:italic;letter-spacing:-.045em}
+.d28 .stage .range{font-size:min(1.1em,3.54cqw)}
+.d28 .stage .track{height:calc(1.8*var(--rh));transform:skewX(-12deg)}
+.d28 .stage .readings .badge,.d30 .stage .readings .badge{max-width:100%}
+.d28 .stage .badge b,.d30 .stage .badge b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100%}
+.d28 .padgrid .control{border-radius:.7cqw;background:var(--tint)}
+.d28 .padgrid .control.on{box-shadow:inset 0 .58cqw 0 var(--accent);background:color-mix(in srgb,var(--accent) 11%,transparent)}
+.d28 .padgrid .ct .status{font-style:italic;font-weight:750}
+.d28 .padgrid .ct .label{font-size:.85em;text-transform:uppercase;letter-spacing:.045em}
+
+/* 29 · Holographic scanner. */
+.d29 .stage{display:flex;flex-direction:column;--car:57%;min-height:calc(45*var(--rh));padding-top:var(--v)}
+.d29 .stage .inline{width:100%;justify-content:space-evenly;gap:2cqw;color:var(--text);text-shadow:0 0 1.75cqw #4eefff78}
+.d29 .stage .inline .badge{font-size:1.12em}
+.d29 .stage .inline .odometer{font-size:.92em;color:var(--text)}
+.d29 .stage .info .ico{color:var(--accent)}
+.d29 .stage .vehicle{margin-block:auto calc(10*var(--rh))}
+.d29 .stage .vehicle img{filter:drop-shadow(0 1cqw 1cqw #001b29) drop-shadow(0 -.2cqw .14cqw #95f4fe)}
+.d29 .padgrid .control{border:1px solid color-mix(in srgb,var(--accent) 18%,transparent);border-radius:1.5cqw;background:transparent}
+.d29 .padgrid .control.on{border-color:color-mix(in srgb,var(--accent) 65%,transparent);background:linear-gradient(0deg,color-mix(in srgb,var(--accent) 13%,transparent),transparent)}
+.d29 .control.on .ic{filter:drop-shadow(0 0 .7cqw color-mix(in srgb,var(--accent) 70%,transparent))}
+.d29 .ap29-sweep{animation:ap29scan 24s linear infinite}
+@keyframes ap29scan{to{stroke-dashoffset:-1860}}
+
+/* 30 · Gallery overlooking the sea. */
+.d30 .stage{flex-direction:row-reverse;gap:0;min-height:calc(38*var(--rh))}
+.d30 .stage .readings{background:linear-gradient(90deg,transparent 0,var(--bg) 18%,var(--bg) 100%);width:38%;padding-left:8cqw;gap:calc(2*var(--rh))}
+.d30 .stage .headline em{font-size:min(.78em,2.7cqw);color:var(--muted);max-width:100%;overflow-wrap:anywhere;line-height:1.14}
+.d30 .stage .readings .headline{gap:.65cqw}
+.d30 .stage .readings .headline strong,.d28 .stage .readings .headline strong{font-size:min(2.24em,calc(32cqw / var(--chars)))}
+.d30 .stage .vehicle{transform:translateX(9%);margin-bottom:calc(6*var(--rh));max-width:min(58%,calc(53% * var(--img)))}
+.d30 .stage .range strong{font-family:Georgia,'Times New Roman',serif;font-weight:400;letter-spacing:-.02em}
+.d30 .stage .track{height:calc(.74*var(--rh))}
+.d30 .padgrid .control{background:none}
+.d30 .padgrid .control .ic{border-radius:50%;width:calc(1.68 * var(--kico));height:calc(1.68 * var(--kico));background:var(--faint)}
+.d30 .padgrid .control.on .ic{color:var(--bg);background:var(--accent)}
+.d30 .padgrid .control:hover .ic{outline:1px solid var(--accent)}
