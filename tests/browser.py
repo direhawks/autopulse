@@ -70,7 +70,7 @@ def layouts(page):
       const bad=[];
       for (const width of [300,360,400,480,620]) {
         main.style.width=width+'px';
-        for (let design=1; design<=20; design++){
+        for (let design=1; design<=30; design++){
           card.setConfig({...config,design});
           const root=card.shadowRoot, box=root.querySelector('.ap');
           const picture=root.querySelector('.vehicle img');
@@ -94,7 +94,7 @@ def layouts(page):
       return bad;
     }""")
     assert not issues, issues
-    print("All 20 designs, five column widths, 12 controls and six readings passed.")
+    print("All 30 designs, five column widths, 12 controls and six readings passed.")
 
 
 def actions(page):
@@ -121,7 +121,7 @@ def settings(page):
         page.locator(f'details[data-section="{name}"] summary').click()
 
     assert field("design").input_value() == "14"
-    assert field("design").locator("option").count() == 20
+    assert field("design").locator("option").count() == 30
     group("design")
     field("design").select_option("11")
     assert page.locator(".d11").count() == 1
@@ -269,6 +269,93 @@ def remote_climate(page):
     print("Remote climate, raw temperature options and explicit start confirmation passed.")
 
 
+def free_placement(page):
+    page.evaluate("""() => {
+      Object.assign(ha.states,{'sensor.outside':{state:'-3.5',attributes:{friendly_name:'Ude',unit_of_measurement:'°C'}}});
+      window.config={design:21,image:'/local/vehicle.svg',lock:'lock.vehicle_lock',actions:{lock:'toggle'}};
+      for (const key of ['soc','range','odometer','charge','cabin','pressure'])config[key]='sensor.vehicle_'+key;
+      editor.setConfig(config);editor.hass=ha;card.setConfig(config);
+      window.calls=[];window.details=[];
+    }""")
+    summary = page.locator('[data-section="placement"] summary')
+    summary.click()
+    panel = page.locator('[data-section="placement"]')
+    switch = panel.locator('[data-key="free_layout.enabled"]')
+    switch.check()
+    assert panel.locator('.free-object').count() == 7
+    assert panel.locator('.control:visible').count() == 0
+    chip = panel.locator('[data-object="soc"]')
+    chip.scroll_into_view_if_needed()
+    box = chip.bounding_box()
+    x, y = box["x"]+box["width"]/2, box["y"]+box["height"]/2
+    page.mouse.move(x, y)
+    page.mouse.down()
+    page.mouse.move(x+65, y+64, steps=6)
+    page.evaluate("editor.hass={...ha}")
+    page.mouse.up()
+    pos = page.evaluate("config.free_layout.items.soc")
+    assert 20 < pos["x"] < 60 and 28 < pos["y"] < 80, pos
+    chip.press("ArrowRight")
+    assert page.evaluate("config.free_layout.items.soc.x") == pos["x"]+1
+    panel.locator('[data-place-action="undo"]').click()
+    assert page.evaluate("config.free_layout.items.soc") == pos
+    panel.locator('[data-place="style"]').select_option("pill")
+    panel.locator('[data-place="size"]').fill("115")
+    assert page.locator('main .free-pill').count() == 1
+    panel.locator('[data-place="snap"]').check()
+    # Touch input uses the same captured pointer and never reaches the live card.
+    chip.scroll_into_view_if_needed()
+    box = chip.bounding_box()
+    x, y = box["x"]+12, box["y"]+8
+    client = page.context.new_cdp_session(page)
+    for event, points in [('touchStart',[{'x':x,'y':y}]),('touchMove',[{'x':x+51,'y':y+28}]),('touchEnd',[])]:
+        client.send('Input.dispatchTouchEvent',{'type':event,'touchPoints':points})
+    client.detach()
+    moved = page.evaluate("config.free_layout.items.soc")
+    assert moved["x"] > pos["x"] and moved["x"] % 5 == moved["y"] % 5 == 0, moved
+    panel.locator('[data-place="target"]').select_option("vehicle")
+    panel.locator('[data-place="x"]').fill("12")
+    assert page.evaluate("config.free_layout.items.vehicle.x") == 12
+    panel.locator('[data-place-action="add"]').click()
+    page.locator('autopulse-editor [data-key="custom_1"]').select_option('sensor.outside')
+    new_reading = page.locator('main .info[data-key="custom_1"]')
+    assert '-3,5' in new_reading.inner_text()
+    assert page.evaluate("[calls,details]") == [[],[]]
+    new_reading.click()
+    assert page.evaluate("[calls,details]") == [[],['sensor.outside']]
+    summary.click()
+    switch.uncheck()
+    assert page.locator("main .info").count() == 6
+    assert page.locator("main .free-stage").count() == 0
+    switch.check()
+    assert page.evaluate("config.free_layout.items.soc") == moved
+    panel.locator('[data-place="preset"]').select_option("sides")
+    assert page.evaluate("config.free_layout.items") == {"soc":{"size":115,"style":"pill"}}
+    panel.locator('[data-place-action="undo"]').click()
+    assert page.evaluate("config.free_layout.items.soc") == moved
+    bad = page.evaluate("""() => {
+      const bad=[], cfg={...config};
+      for(let i=1;i<=6;i++)cfg['custom_'+i]='sensor.outside';
+      for(const width of [280,420,680]) {
+        main.style.width=width+'px';
+        for(let design=1; design<=30; design++) {
+          card.setConfig({...cfg,design,free_layout:{enabled:true,items:{vehicle:{x:100,y:100}}}});
+          const zone=card.frame.querySelector('.free-zone').getBoundingClientRect();
+          const fields=Array.from(card.frame.querySelectorAll('.free-object'),el=>el.getBoundingClientRect());
+          if(fields.length!==13 || fields.some(r=>r.left<zone.left-1 || r.right>zone.right+1 ||
+            r.top<zone.top-1 || r.bottom>zone.bottom+1 || !r.width || !r.height))bad.push([design,width,'edge']);
+          const boxes=fields.slice(1);
+          if(boxes.some((a,i)=>boxes.slice(i+1).some(b=>a.left<b.right-1&&b.left<a.right-1&&a.top<b.bottom-1&&b.top<a.bottom-1)))
+            bad.push([design,width,'overlap']);
+        }
+      }
+      return bad;
+    }""")
+    assert not bad, bad
+    print("Free placement, edit isolation, mouse, touch, keyboard, undo and 12 readings passed.")
+
+
+
 with sync_playwright() as pw:
     browser = pw.chromium.launch(executable_path=os.getenv("CHROMIUM_PATH"))
     page = browser.new_page(device_scale_factor=2, reduced_motion="reduce")
@@ -284,5 +371,6 @@ with sync_playwright() as pw:
     settings(page)
     vehicle_buttons(page)
     remote_climate(page)
+    free_placement(page)
     assert not errors, errors
     browser.close()

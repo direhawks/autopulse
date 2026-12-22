@@ -3,7 +3,7 @@ const assert = require('node:assert/strict');
 const {readFileSync} = require('node:fs');
 const {join} = require('node:path');
 const {runInNewContext} = require('node:vm');
-const {read, intent, labels, buttons, sensors, nextButtonKey, controlKeys, buttonType, labelFor, defaultAction} = runInNewContext(['temperature','core'].map(file=>readFileSync(join(__dirname, '../src/'+file+'.js'), 'utf8')).join('\n') + '\nAutoCore');
+const {read, intent, labels, buttons, sensors, customSensors, nextButtonKey, controlKeys, buttonType, labelFor, defaultAction} = runInNewContext(['temperature','core'].map(file=>readFileSync(join(__dirname, '../src/'+file+'.js'), 'utf8')).join('\n') + '\nAutoCore');
 
 const config = {
   soc: 'sensor.battery', range: 'sensor.range', odometer: 'sensor.distance',
@@ -176,4 +176,44 @@ test('a busy lock in direct mode sends no service and opens no details dialog', 
   const cmd=intent(vehicle({lock:'locking'}),{...config,actions:{lock:'toggle'}},'lock');
   assert.equal(cmd.action,'lock-unavailable');
   assert.equal(cmd.service,undefined);
+});
+
+test('free placement orders six independent readings without replacing any built-in slots or controls', () => {
+  const c = {...demo, free_layout:{enabled:true}, custom_1:'sensor.outdoor', custom_2:'device_tracker.car',
+    custom_3:'sensor.charging_speed', custom_4:'binary_sensor.cable', custom_5:'sensor.eco', custom_6:'lock.doere',
+    labels:{custom_2:'Parkering'}, sensor_order:['custom_4','pressure'], actions:{custom_6:'toggle'}};
+  const h = vehicle({...sample, custom_1:'-4.25', custom_2:'P-hus V', custom_3:0, custom_4:'on', custom_5:'off'}, c);
+  h.states[c.custom_1].attributes = {friendly_name:'Ude', unit_of_measurement:'°C'};
+  h.states[c.custom_2].attributes = {friendly_name:'Location'};
+  h.states[c.custom_3].attributes = {unit_of_measurement:'kW'};
+  const r = read(h,c);
+  assert.deepEqual([...customSensors], ['custom_1','custom_2','custom_3','custom_4','custom_5','custom_6']);
+  assert.deepEqual(keys(r.sensors), ['custom_4','pressure','soc','range','odometer','charge','cabin',...customSensors.filter(k=>k!=='custom_4')]);
+  assert.deepEqual(keys(r.controls), [...buttons]);
+  assert.equal(labelFor(c,'custom_1'), 'Sensor 1');
+  assert.deepEqual(Array.from(customSensors,key=>{const s=r.sensors.find(t=>t.key===key);return [s.label,s.value,s.unit,s.active]}), [
+    ['Ude','-4,25','°C',null], ['Parkering','P-hus V','',null], ['Sensor 3','0','kW',null],
+    ['Sensor 4','Til','',true], ['Sensor 5','Fra','',false], ['Sensor 6','locked','',null]
+  ]);
+  for (const key of customSensors)
+    assert.deepEqual({...intent(h,c,key)}, {entity:c[key],action:'more-info'});
+  assert.equal(intent(h,c,'lock').service,'unlock');
+});
+
+test('custom readings cannot be tapped outside free placement, when hidden, or with invalid keys or IDs', () => {
+  const c = {custom_1:'switch.ac',custom_2:'button.start',custom_3:'sensor.contact',custom_4:'bad id',
+    custom_5:'sensor.charge',custom_7:'lock.door', actions:{custom_1:'toggle'}, hidden:{custom_2:true}};
+  const h = vehicle({custom_1:'on', custom_3:'unknown'},c);
+  for (const enabled of [false, undefined, 'true', 1]) {
+    const disabled = {...c, free_layout:{enabled}};
+    assert.equal(read(h,disabled).sensors.length,0);
+    assert.equal(intent(h,disabled,'custom_1'),null);
+  }
+  c.free_layout = {enabled:true};
+  assert.deepEqual(keys(read(h,c).sensors), ['custom_1','custom_3','custom_5']);
+  for (const key of ['custom_2','custom_4','custom_7']) assert.equal(intent(h,c,key),null);
+  assert.deepEqual({...intent(h,c,'custom_1')}, {entity:c.custom_1,action:'more-info'});
+  assert.deepEqual(Array.from(read(h,c).sensors.slice(1), s=>s.value), ['Ukendt','Utilgængelig']);
+  h.states[c.custom_5] = {state:'unavailable', attributes:{unit_of_measurement:'%'}};
+  assert.equal(read(h,c).sensors[2].unit,'');
 });

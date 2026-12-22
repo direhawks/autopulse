@@ -1,5 +1,6 @@
 const AP_DEFAULT_DESIGN=14;
-const AP_DESIGNS=['Nordlys','Klassisk','Instrumentbord','Lyst studie','Genveje','Teknisk tegning','Kompakt','Solnedgang','Energiring','Sport','Storebælt','Dobbelt spor','Isblå','Knapper','Mini','Aftenglød','Batteri','Urskiver','Sandsten','Rally'];
+const AP_NEW_THEMES=[...AP_WEST,...AP_EAST];
+const AP_DESIGNS=['Nordlys','Klassisk','Instrumentbord','Lyst studie','Genveje','Teknisk tegning','Kompakt','Solnedgang','Energiring','Sport','Storebælt','Dobbelt spor','Isblå','Knapper','Mini','Aftenglød','Batteri','Urskiver','Sandsten','Rally',...AP_NEW_THEMES.map(t=>t.name)];
 const AP_PALETTES=[
   ['#0a151f','#f4faff','#69f5d6','#6affcd','#75cfff'],
   ['#1d1d1d','#f2f2f2','#51c9f8','#ff820c','#00b8fa'],
@@ -20,7 +21,8 @@ const AP_PALETTES=[
   ['#102322','#e8fbf2','#a5efab','#b4f595','#b5deca'],
   ['#13171c','#fffbf2','#ffd196','#f6ad56','#73d0f0'],
   ['#eee7dd','#392c27','#9b4e30','#aa5c39','#795945'],
-  ['#191c1e','#f6f8f6','#d3ff40','#d3ff40','#ccdbde']
+  ['#191c1e','#f6f8f6','#d3ff40','#d3ff40','#ccdbde'],
+  ...AP_NEW_THEMES.map(t=>t.palette)
 ].map(([bg,text,accent,battery,distance])=>({bg,text,accent,battery,distance}));
 const apEsc = v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 function apNum(v,def,min,max) {return Number.isFinite(+v)&&v!=null?Math.min(max,Math.max(min,+v)):def}
@@ -100,7 +102,10 @@ function apTemplate(hass, config, imageMarkup, state=AutoCore.read(hass,config))
   }
   const rest=minor();
   let body='';
-  switch(d){
+  const scene=AP_NEW_THEMES[d-21]?.scene || ({1:apScenes[0],8:apScenes[1],11:AP_PANORAMAS[0],16:AP_PANORAMAS[1]})[d] || '';
+  if (c.free_layout?.enabled===true) {
+    body=apFreeStage(c,sensors,scene,car,icon,activeColor)+keys();
+  } else switch(d){
     case 1:
       body=stage(`<div class="nighthead"><div>${title}${big('range')}</div><div>${badge('soc')}${powerbar('seg')}</div></div><div class="mileage">${odo}</div>`,apScenes[0])+rest+keys();
       break;
@@ -164,6 +169,10 @@ function apTemplate(hass, config, imageMarkup, state=AutoCore.read(hass,config))
     case 20:
       body=panel(box(big('range',true)+line(badge('soc')+odo)+powerbar('stripe')),stage('<div class="speedlines"></div>'))+rest+keys(controls,4,'flush');
       break;
+    default: {
+      const parts={stage,box,line,big,badge,dial,minor,metrics,primary,across,odo,rest,powerbar,title,keys,controls,row,track,scene,panel};
+      body=d<26 ? apWest(d,parts) : apEast(d,parts);
+    }
   }
   const charging=sensors.find(t=>t.key==='charge')?.active;
   return `<div class="ap filled d${d} ${d>10?'slim':''} ${charging?'charging':''} ${car?'':'noimage'} ${c.animate===false?'still':''}" style="${css}">${body}</div>`;

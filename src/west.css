@@ -1,0 +1,90 @@
+/* The scene is clipped in its own stage. The free-placement canvas owns its car geometry. */
+:is(.d21,.d22,.d23,.d24,.d25) .stage{display:flex;align-items:center;overflow:hidden;min-height:max(var(--floor),calc(var(--sky)*var(--uy)))}
+:is(.d21,.d22,.d23,.d24,.d25) .stage .vehicle{--car:var(--size-car);position:absolute;bottom:var(--road);left:var(--park);transform:translateX(-50%);margin:0}
+:is(.d21,.d22,.d23,.d24,.d25) .stage .vehicle:before{content:"";bottom:-6%;opacity:.92}
+:is(.d21,.d22,.d23,.d24,.d25).filled .smallstats{border-top:0}
+
+:is(.d24,.d25) .stage .vista{z-index:-2}
+:is(.d21,.d23).filled .padgrid .on.painted .ic{color:inherit}
+
+.d21 .free-stage{--road-level:.88;--ground:linear-gradient(#bd8e67,#604a37)}
+.d22 .free-stage{--road-level:.8}
+.d23 .free-stage{--road-level:.91}
+.d24 .free-stage{--road-level:.82;--ground:#082c2a}
+.d25 .free-stage{--road-level:.79;--ground:linear-gradient(#1e334d,#0b1425)}
+
+/* 21 · Amalfi */
+.d21 .stage{--sky:44;--floor:calc(16cqw + 24cqw * var(--img));--road:12%;--park:52%;--size-car:54%;align-items:flex-start}
+.d21 .stage .inline{width:100%;padding:max(2cqw,var(--v)) max(2.4cqw,var(--g));justify-content:space-between}
+.d21 .stage:has(.vehicle) .inline{padding-bottom:calc(7cqw + 24cqw * var(--img))}
+.d21 .inline .badge{color:var(--text);background:color-mix(in srgb,var(--bg) 88%,transparent);padding:1.35cqw 2.45cqw;border:1px solid #ffffff3d;border-radius:6cqw;font-size:1em}
+.d21 .inline .badge:hover{background:var(--bg)}
+.d21 .inline .range .ico{color:var(--accent)}
+.d21 .inline .badge b{font-weight:650}
+.d21.filled .padgrid .control{border-radius:4cqw;background:var(--line)}
+.d21.filled .padgrid .on{background:var(--accent);color:var(--bg)}
+.d21 .on .label{color:inherit}
+
+/* 22 · Neonregn */
+.d22 .stage{--sky:38;--floor:calc(10cqw + 21cqw * var(--img));--road:13%;--park:50%;--size-car:56%}
+.d22 .stage .vehicle>img{filter:drop-shadow(-.45cqw 0 .4cqw #f549bb80) drop-shadow(.45cqw 0 .4cqw #21fdfa85)}
+.d22 .stage:after,.d25 .stage:after{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(transparent 84%,color-mix(in srgb,var(--bg) var(--alpha),transparent))}
+.d22 .w22rain{animation:neon-drizzle 1.8s linear infinite}
+@keyframes neon-drizzle{to{transform:translate(-45.68px,235px)}}
+.d22 .w22strip{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:1.65cqw;padding:calc(1.6*var(--uy)) max(var(--g),3cqw);font-size:1.08em;border-bottom:1px solid var(--line)}
+.d22 .w22strip:empty{display:none}
+.d22 .w22strip .track{flex:1;min-width:9cqw;height:2.2cqw;transform:skew(-16deg)}
+.d22 .w22strip .badge b{font-weight:700}
+.d22 .w22strip .soc{color:var(--battery)}
+.d22 .w22strip .range .ico{color:var(--accent)}
+.d22 .w22strip .odometer{border-left:1px solid var(--faint);padding-left:2cqw}
+.d22.filled .padgrid .control{border-radius:1.25cqw;border-top:1px solid var(--faint)}
+.d22.filled .padgrid .on{border-color:var(--accent);background:linear-gradient(color-mix(in srgb,var(--accent) 18%,transparent),var(--tint))}
+.d22 .on .ico{filter:drop-shadow(0 0 .8cqw currentColor)}
+
+/* 23 · Fuji */
+.d23 .stage{--sky:39;--floor:calc(10cqw + 21cqw * var(--img));--road:6%;--park:58%;--size-car:53%}
+.d23 .metrics{padding:0 max(3.2cqw,var(--g)) calc(2.2*var(--uy));justify-content:space-around;border-bottom:1px solid var(--line)}
+.d23 .metrics .info{gap:.65cqw;align-items:center;max-width:100%}
+.d23 .metrics .caption{max-width:100%;overflow:hidden;color:var(--text);font-size:.77em}
+.d23 .metrics strong{font-size:1.27em;letter-spacing:-.03em}
+.d23 .metrics .range .ico{color:var(--accent)}
+.d23.filled .padgrid .control{border-radius:1.55cqw;border:1px solid var(--line)}
+.d23.filled .padgrid .lock.off{background:#ffcfb5;color:#8b2f24}
+.d23.filled .padgrid .on{background:var(--accent);color:#fff}
+.d23.filled .padgrid .on.painted{background:var(--text);color:var(--local)}
+.d23 .on .label{color:#fff8ee}
+
+/* 24 · Skovsø */
+.d24 .stage{--sky:43;--floor:calc(12cqw + 23cqw * var(--img));--road:12%;--park:34%;--size-car:52%;justify-content:flex-end}
+.d24 .stage:after{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(90deg,transparent 58%,color-mix(in srgb,var(--bg) var(--alpha),transparent) 92%);pointer-events:none}
+.d24 .w24gauge{width:34cqw;padding:calc(1.95*var(--uy)) 1cqw;display:flex;flex-direction:column;align-items:center;gap:calc(1.15*var(--uy));z-index:2}
+.d24 .dial{width:25cqw}
+.d24 .dial>span{gap:.45cqw;max-width:85%}
+.d24 .dial .ico{width:calc(3.25cqw * var(--is));height:calc(3.25cqw * var(--is))}
+.d24 .dial strong{font-size:min(1.46em,calc(26cqw / var(--chars)))}
+.d24 .dial em{font-size:.66em;max-width:100%;text-overflow:ellipsis;overflow:hidden;white-space:nowrap}
+.d24 .w24gauge .badge{max-width:100%;color:var(--text)}
+.d24 .w24gauge .badge b{overflow:hidden;text-overflow:ellipsis}
+.d24 .w24gauge .range{font-size:1.17em}
+.d24 .w24gauge .range .ico{color:var(--accent)}
+.d24.filled .padgrid .control{border-radius:2.2cqw;border:1px solid var(--line)}
+.d24.filled .padgrid .on{border-color:color-mix(in srgb,var(--accent) 42%,transparent)}
+
+/* 25 · Månebase */
+.d25 .stage{--sky:39;--floor:calc(12cqw + 24cqw * var(--img));--road:11%;--park:68.5%;--size-car:50%}
+.d25 .w25stars{animation:lunar-pulse 4s ease-in-out infinite alternate}
+@keyframes lunar-pulse{to{opacity:.42}}
+.d25 .stage:before{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(90deg,color-mix(in srgb,var(--bg) var(--alpha),transparent) 25%,transparent 66%)}
+.d25 .w25data{width:37cqw;padding:calc(3*var(--uy)) 1cqw calc(3*var(--uy)) max(3.4cqw,var(--g));display:flex;flex-direction:column;align-items:stretch;gap:calc(2.7*var(--uy));z-index:2}
+.d25 .w25data .headline{gap:.8cqw}
+.d25 .w25data .headline em{color:var(--accent);max-width:100%;font-size:.74em;overflow:hidden;white-space:nowrap}
+.d25 .w25data .headline strong{font-size:min(2.38em,calc(46cqw / var(--chars)))}
+.d25 .w25data .inline{gap:1.35cqw}
+.d25 .w25data .track{flex:1;min-width:3cqw;border-radius:.2cqw}
+.d25 .w25data .track i{border-radius:inherit}
+.d25 .w25data .badge{justify-content:flex-start;max-width:100%;color:var(--text)}
+.d25 .w25data .badge b{overflow:hidden;text-overflow:ellipsis}
+.d25 .w25data .badge.soc{font-size:1.13em;color:var(--battery)}
+.d25.filled .padgrid .control:not(.painted){border-radius:1.3cqw;background:var(--tint);box-shadow:inset 0 0 0 1px var(--line)}
+.d25.filled .padgrid .on:not(.painted){background:color-mix(in srgb,var(--accent) 10%,transparent);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--accent) 48%,transparent)}
