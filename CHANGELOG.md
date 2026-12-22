@@ -1,5 +1,9 @@
 # AutoPulse
 
+## 1.2.1
+
+- Check for private files and generated output in CI. Publish the browser-tested bundle without rebuilding it.
+
 ## 1.2.0
 
 - Move individual readings and the vehicle image with touch, mouse, arrow keys or sliders. Choose a starting arrangement, snap to a grid, change sizes and styles or undo edits. Automatic layouts remain the default.
