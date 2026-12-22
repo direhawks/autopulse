@@ -3,3 +3,16 @@
 __pycache__/
 *.pyc
 .DS_Store
+.env
+.env.*
+secrets.yaml
+secrets.yml
+*.pem
+*.key
+*.p12
+*.pfx
+id_rsa
+id_ed25519
+*.log
+test-results/
+playwright-report/

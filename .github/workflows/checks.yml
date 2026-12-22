@@ -8,6 +8,10 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: autopulse-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   checks:
     name: Regression · ${{ matrix.label }}
@@ -25,6 +29,14 @@ jobs:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
         with:
           persist-credentials: false
+      - name: Reject private files and build output
+        run: |
+          set -euo pipefail
+          tracked=$(git ls-files)
+          if grep -Eq '(^|/)(dist|node_modules|__pycache__|playwright-report|test-results)/|(^|/)(\.env(\..*)?|secrets\.ya?ml|id_rsa|id_ed25519)$|\.(p12|pfx|key|pem)$' <<< "$tracked"; then
+            echo "::error::Remove private files or generated output from Git."
+            exit 1
+          fi
       - name: Build and check release metadata
         run: |
           set -euo pipefail
@@ -44,6 +56,17 @@ jobs:
           python -m pip install playwright==1.56.0
           python -m playwright install chromium --only-shell
           python tests/browser.py
+      - name: Save the browser-tested card
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && matrix.suite == 'layout'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: autopulse-release
+          path: |
+            dist/autopulse-card.js
+            CHANGELOG.md
+          if-no-files-found: error
+          retention-days: 1
+          overwrite: true
 
   release:
     name: Udgiv og verificér AutoPulse
@@ -54,10 +77,9 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         with:
-          persist-credentials: false
-      - run: node scripts/build.mjs
+          name: autopulse-release
       - name: Publish and verify the dashboard module
         env:
           GH_TOKEN: ${{ github.token }}
@@ -76,6 +98,7 @@ jobs:
             echo "Tag $tag already points to another commit. No release created."
             exit 0
           fi
+          [[ "$(gh api "repos/$GH_REPO/git/ref/tags/$tag" --jq .object.sha)" == "$GITHUB_SHA" ]]
           gh release view "$tag" --json isDraft,isPrerelease,assets |
             jq -e '(.isDraft or .isPrerelease | not) and ([.assets[].name] == ["autopulse-card.js"])'
           gh release download "$tag" --pattern autopulse-card.js --dir verify
